@@ -10,7 +10,13 @@ import type {
   TransferProposal,
 } from '../types'
 import { buildSeededDataset } from './seedDataset'
-import type { CachedAiRecord, SupplyDataStore } from './storeTypes'
+import type { SupplyDataStore } from './storeTypes'
+import {
+  StoredAiCacheSchema,
+  StoredAuditLogSchema,
+  StoredBatchSchema,
+  StoredProposalSchema,
+} from './storedRecordSchemas'
 
 async function writeSeedBatch(db: Firestore, base: NetworkDataset): Promise<void> {
   const batch = db.batch()
@@ -43,9 +49,11 @@ async function ensureSeededFirestore(): Promise<NetworkDataset> {
   ])
   return {
     ...base,
-    batches: batchesSnap.docs.map((d) => d.data() as BatchRecord),
-    proposals: sortProposals(proposalsSnap.docs.map((d) => d.data() as TransferProposal)),
-    auditLogs: logsSnap.docs.map((d) => d.data() as AuditLogEntry),
+    batches: batchesSnap.docs.map((doc) => StoredBatchSchema.parse(doc.data())),
+    proposals: sortProposals(
+      proposalsSnap.docs.map((doc) => StoredProposalSchema.parse(doc.data()))
+    ),
+    auditLogs: logsSnap.docs.map((doc) => StoredAuditLogSchema.parse(doc.data())),
   }
 }
 
@@ -89,9 +97,9 @@ export const firestoreDataStore: SupplyDataStore = {
     if (!db) return null
     const snap = await db.collection('ai_cache').doc(key).get()
     if (!snap.exists) return null
-    const record = snap.data() as CachedAiRecord
-    if (record.expiresAt < Date.now()) return null
-    return { ...record.value, cached: true }
+    const record = StoredAiCacheSchema.safeParse(snap.data())
+    if (!record.success || record.data.expiresAt < Date.now()) return null
+    return { ...record.data.value, cached: true }
   },
 
   async setCachedAi(key: string, value: AiExplanationResult, ttlMs: number): Promise<void> {

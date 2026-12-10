@@ -89,6 +89,21 @@ export const AiExplanationOutputSchema = z.object({
     .max(INPUT_LIMITS.AI_ACTION_LIST_MAX),
 })
 
+const AiExplanationBodySchema = AiExplanationOutputSchema.extend({
+  model: z.string(),
+  cached: z.boolean(),
+  generatedAt: z.string(),
+})
+
+/** Full explanation as returned by /api/explain, tagged by its honest source label. */
+export const AiExplanationResultSchema = z.discriminatedUnion('source', [
+  AiExplanationBodySchema.extend({ source: z.literal('gemini') }),
+  AiExplanationBodySchema.extend({
+    source: z.literal('rule-based'),
+    model: z.literal('deterministic-fallback'),
+  }),
+])
+
 export type ProposalCreateRequest = z.infer<typeof ProposalCreateRequestSchema>
 export type ProposalDecisionRequest = z.infer<typeof ProposalDecisionRequestSchema>
 export type AiExplainRequest = z.infer<typeof AiExplainRequestSchema>

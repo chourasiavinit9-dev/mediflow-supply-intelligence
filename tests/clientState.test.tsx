@@ -9,10 +9,29 @@ import { useMediFlowState } from '@/components/mediflow/useMediFlowState'
 import { buildDemoActor } from '@/lib/auth/session'
 import type { DashboardSnapshot } from '@/lib/types'
 
-const initialSnapshot = {
+const initialSnapshot: DashboardSnapshot = {
   actor: buildDemoActor('PHARMACIST'),
+  facilities: [],
+  medicines: [],
+  batches: [],
+  forecasts: [],
+  expiryAssessments: [],
+  proposals: [],
+  procurementPlan: [],
+  auditLogs: [],
   stateHash: 'initial',
-} as unknown as DashboardSnapshot
+}
+
+const ruleBasedExplanation = {
+  source: 'rule-based',
+  model: 'deterministic-fallback',
+  cached: false,
+  summary: 'Facility A is short of Medicine X.',
+  whyShortage: 'Demand exceeds the remaining stock.',
+  affectedFacilities: ['Facility A'],
+  recommendedActions: ['Transfer from Facility B.'],
+  generatedAt: '2026-12-10T00:00:00.000Z',
+}
 
 function reply(body: unknown, status = 200): Response {
   return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })
@@ -40,19 +59,26 @@ describe('apiClient', () => {
     await expect(postJson('/api/x', {})).rejects.toThrow('Request failed')
   })
 
+  it('rejects an explanation that does not match the schema', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ explanation: { source: 'rule-based' } }))
+    await expect(
+      fetchAiExplanation({ medicineId: 'MED-X', recipientFacilityId: 'FAC-A' })
+    ).rejects.toThrow()
+  })
+
   it('returns null when the dashboard cannot be loaded or the body is malformed', async () => {
     fetchMock.mockResolvedValueOnce(reply({}, 401))
     expect(await fetchDashboardSnapshot()).toBeNull()
     fetchMock.mockResolvedValueOnce(reply('not json'))
     expect(await fetchDashboardSnapshot()).toBeNull()
+    fetchMock.mockResolvedValueOnce(reply({ snapshot: { stateHash: 'only' } }))
+    expect(await fetchDashboardSnapshot()).toBeNull()
   })
 
   it('unwraps the explanation from the explain endpoint', async () => {
-    fetchMock.mockResolvedValueOnce(reply({ explanation: { source: 'rule-based' } }))
+    fetchMock.mockResolvedValueOnce(reply({ explanation: ruleBasedExplanation }))
     expect(await fetchAiExplanation({ medicineId: 'MED-X', recipientFacilityId: 'FAC-A' })).toEqual(
-      {
-        source: 'rule-based',
-      }
+      ruleBasedExplanation
     )
   })
 })
@@ -87,7 +113,7 @@ describe('useMediFlowState', () => {
   })
 
   it('stores an explanation, trims the question, and reports AI failures', async () => {
-    fetchMock.mockResolvedValueOnce(reply({ explanation: { source: 'rule-based', summary: 'ok' } }))
+    fetchMock.mockResolvedValueOnce(reply({ explanation: ruleBasedExplanation }))
     const { result } = renderHook(() => useMediFlowState(initialSnapshot, true))
     await act(() => result.current.requestExplanation('MED-X', 'FAC-A', '   '))
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({

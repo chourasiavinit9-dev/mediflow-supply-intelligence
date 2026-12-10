@@ -1,24 +1,60 @@
 // Client API request wrapper for MediFlow dashboard mutations and explanations.
 'use client'
 
+import { z } from 'zod'
+import { AiExplanationResultSchema } from '@/lib/schemas'
 import type { AiExplanationResult, DashboardSnapshot } from '@/lib/types'
 
-export async function postJson<T>(url: string, body: unknown, method = 'POST'): Promise<T> {
+const ResponseBodySchema = z.object({ message: z.string().optional() }).loose()
+const SnapshotEnvelopeSchema = z.object({
+  snapshot: z.custom<DashboardSnapshot>(isDashboardSnapshot),
+})
+const ExplanationEnvelopeSchema = z.object({ explanation: AiExplanationResultSchema })
+
+const SNAPSHOT_LIST_FIELDS = [
+  'facilities',
+  'medicines',
+  'batches',
+  'forecasts',
+  'expiryAssessments',
+  'proposals',
+  'procurementPlan',
+  'auditLogs',
+] as const
+
+/** Structural guard for the dashboard payload: every list present, actor and state hash set. */
+function isDashboardSnapshot(value: unknown): value is DashboardSnapshot {
+  if (typeof value !== 'object' || value === null) return false
+  return (
+    typeof Reflect.get(value, 'stateHash') === 'string' &&
+    typeof Reflect.get(value, 'actor') === 'object' &&
+    SNAPSHOT_LIST_FIELDS.every((field) => Array.isArray(Reflect.get(value, field)))
+  )
+}
+
+async function readJson(res: Response): Promise<unknown> {
+  return res.json().catch(() => null)
+}
+
+export async function postJson(url: string, body: unknown, method = 'POST'): Promise<unknown> {
   const res = await fetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  const data = (await res.json().catch(() => ({}))) as T & { message?: string }
-  if (!res.ok) throw new Error(data.message ?? 'Request failed')
-  return data
+  const payload = await readJson(res)
+  if (!res.ok) {
+    const parsed = ResponseBodySchema.safeParse(payload)
+    throw new Error((parsed.success && parsed.data.message) || 'Request failed')
+  }
+  return payload
 }
 
 export async function fetchDashboardSnapshot(): Promise<DashboardSnapshot | null> {
   const res = await fetch('/api/dashboard', { cache: 'no-store' })
   if (!res.ok) return null
-  const data = (await res.json().catch(() => null)) as { snapshot?: DashboardSnapshot } | null
-  return data?.snapshot ?? null
+  const parsed = SnapshotEnvelopeSchema.safeParse(await readJson(res))
+  return parsed.success ? parsed.data.snapshot : null
 }
 
 export async function fetchAiExplanation(params: {
@@ -26,6 +62,6 @@ export async function fetchAiExplanation(params: {
   recipientFacilityId: string
   focusQuestion?: string
 }): Promise<AiExplanationResult> {
-  const data = await postJson<{ explanation: AiExplanationResult }>('/api/explain', params)
-  return data.explanation
+  const parsed = ExplanationEnvelopeSchema.parse(await postJson('/api/explain', params))
+  return parsed.explanation
 }

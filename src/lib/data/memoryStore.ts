@@ -50,8 +50,8 @@ export const memoryDataStore: SupplyDataStore = {
   },
 
   async saveProposal(proposal: TransferProposal): Promise<void> {
-    const data = ensureDataset()
-    data.proposals.unshift(proposal)
+    const dataset = ensureDataset()
+    dataset.proposals.unshift(proposal)
   },
 
   async applyProposalDecision(params: {
@@ -59,19 +59,19 @@ export const memoryDataStore: SupplyDataStore = {
     newBatch?: BatchRecord
     updatedDonorBatchQty?: number
   }): Promise<void> {
-    const data = ensureDataset()
-    const idx = data.proposals.findIndex((p) => p.id === params.proposal.id)
-    if (idx >= 0) data.proposals[idx] = params.proposal
+    const dataset = ensureDataset()
+    const idx = dataset.proposals.findIndex((p) => p.id === params.proposal.id)
+    if (idx >= 0) dataset.proposals[idx] = params.proposal
     if (typeof params.updatedDonorBatchQty === 'number') {
-      const donorBatch = data.batches.find((b) => b.id === params.proposal.batchId)
+      const donorBatch = dataset.batches.find((b) => b.id === params.proposal.batchId)
       if (donorBatch) donorBatch.quantity = params.updatedDonorBatchQty
     }
-    if (params.newBatch) data.batches.push(params.newBatch)
+    if (params.newBatch) dataset.batches.push(params.newBatch)
   },
 
   async appendAuditLog(entry: AuditLogEntry): Promise<void> {
-    const data = ensureDataset()
-    data.auditLogs.unshift(entry)
+    const dataset = ensureDataset()
+    dataset.auditLogs.unshift(entry)
   },
 
   async getCachedAi(key: string): Promise<AiExplanationResult | null> {

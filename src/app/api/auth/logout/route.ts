@@ -10,9 +10,9 @@ export const POST = secureRoute(
   async (req: NextRequest) => {
     const parsed = LogoutRequestSchema.safeParse(await readJsonBody(req))
     if (!parsed.success) return validationErrorResponse(parsed.error)
-    const res = NextResponse.json({ ok: true }, { status: 200 })
-    res.cookies.delete(SECURITY_LIMITS.SESSION_COOKIE_NAME)
-    return res
+    const response = NextResponse.json({ ok: true }, { status: 200 })
+    response.cookies.delete(SECURITY_LIMITS.SESSION_COOKIE_NAME)
+    return response
   },
   { allowAnonymous: true }
 )

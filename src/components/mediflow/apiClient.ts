@@ -32,18 +32,18 @@ function isDashboardSnapshot(value: unknown): value is DashboardSnapshot {
   )
 }
 
-async function readJson(res: Response): Promise<unknown> {
-  return res.json().catch(() => null)
+async function readJson(response: Response): Promise<unknown> {
+  return response.json().catch(() => null)
 }
 
 export async function postJson(url: string, body: unknown, method = 'POST'): Promise<unknown> {
-  const res = await fetch(url, {
+  const response = await fetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  const payload = await readJson(res)
-  if (!res.ok) {
+  const payload = await readJson(response)
+  if (!response.ok) {
     const parsed = ResponseBodySchema.safeParse(payload)
     throw new Error((parsed.success && parsed.data.message) || 'Request failed')
   }
@@ -51,9 +51,9 @@ export async function postJson(url: string, body: unknown, method = 'POST'): Pro
 }
 
 export async function fetchDashboardSnapshot(): Promise<DashboardSnapshot | null> {
-  const res = await fetch('/api/dashboard', { cache: 'no-store' })
-  if (!res.ok) return null
-  const parsed = SnapshotEnvelopeSchema.safeParse(await readJson(res))
+  const response = await fetch('/api/dashboard', { cache: 'no-store' })
+  if (!response.ok) return null
+  const parsed = SnapshotEnvelopeSchema.safeParse(await readJson(response))
   return parsed.success ? parsed.data.snapshot : null
 }
 

@@ -3,7 +3,7 @@ import { SIMULATION_REFERENCE_DATE } from '../constants'
 import { computePairStateHash } from '../engine/decisionPolicy'
 import { runDeterministicEngine } from '../engine/networkEngine'
 import { createSimulatedNetworkSeed, type SimulatedNetworkSeed } from '../engine/simulatedData'
-import type { CandidateProposal } from '../engine/transferMatcher'
+import type { CandidateProposal } from '../engine/transferPair'
 import type { AuditLogEntry, NetworkDataset, TransferProposal } from '../types'
 
 const PROPOSAL_NUMBER_DIGITS = 3

@@ -11,7 +11,7 @@ import {
   isDecidableProposal,
 } from '../engine/decisionPolicy'
 import { runDeterministicEngine, type EngineRunResult } from '../engine/networkEngine'
-import type { CandidateProposal } from '../engine/transferMatcher'
+import type { CandidateProposal } from '../engine/transferPair'
 import { conflictError, forbiddenError, notFoundError } from '../errors'
 import type { ProposalCreateRequest, ProposalDecisionRequest } from '../schemas'
 import { sanitizeNoteInput } from '../security/sanitize'

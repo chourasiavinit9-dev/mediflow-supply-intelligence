@@ -7,7 +7,7 @@ import type {
   VerifiedActor,
 } from '../types'
 import { fnv1a32 } from './hashUtils'
-import type { CandidateProposal } from './transferMatcher'
+import type { CandidateProposal } from './transferPair'
 
 export function canViewFacility(actor: VerifiedActor, facilityId: string): boolean {
   if (actor.role === 'SUPPLY_MANAGER' || actor.role === 'APPROVER') return true

@@ -1,0 +1,33 @@
+rules_version = '2';
+
+// ===============================================================
+// MediFlow Firestore Security Rules (Server-Only Architecture)
+// ===============================================================
+//
+// Access Model:
+//   All Firestore reads and writes are executed exclusively on the
+//   server via the Firebase Admin SDK in verified Next.js API
+//   routes (which bypass Security Rules and enforce session/token
+//   verification, RBAC, and Zod schema validation).
+//
+// Covered Collections (all denied to Client SDKs):
+//   - facilities
+//   - medicines
+//   - batches
+//   - consumption_history
+//   - proposals
+//   - audit_logs
+//   - ai_cache
+//   - all documents and nested subcollections ({document=**})
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Deny all direct Client SDK reads and writes across every collection
+    // and subcollection; all data access routes through verified Next.js
+    // server routes using the Firebase Admin SDK.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

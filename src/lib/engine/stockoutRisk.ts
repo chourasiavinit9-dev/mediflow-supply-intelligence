@@ -1,0 +1,52 @@
+// Pure stockout cover calculation and risk tier classification by medicine criticality.
+import { RISK_THRESHOLDS } from '../constants'
+import type { BatchRecord, DailyConsumption, Medicine, RiskLevel, StockForecast } from '../types'
+import { addDaysIso, diffDaysIso } from './dateUtils'
+import { estimateDailyDemand } from './forecast'
+
+export function classifyStockoutRisk(daysOfCover: number | null, isEssential: boolean): RiskLevel {
+  if (daysOfCover === null) return 'LOW'
+  const crit = isEssential
+    ? RISK_THRESHOLDS.CRITICAL_COVER_DAYS
+    : RISK_THRESHOLDS.CRITICAL_COVER_DAYS - 2
+  const high = isEssential ? RISK_THRESHOLDS.HIGH_COVER_DAYS : RISK_THRESHOLDS.HIGH_COVER_DAYS - 2
+  const med = isEssential
+    ? RISK_THRESHOLDS.MEDIUM_COVER_DAYS
+    : RISK_THRESHOLDS.MEDIUM_COVER_DAYS - 4
+  if (daysOfCover <= crit) return 'CRITICAL'
+  if (daysOfCover <= high) return 'HIGH'
+  if (daysOfCover <= med) return 'MEDIUM'
+  return 'LOW'
+}
+
+export function sumActiveStock(batches: BatchRecord[], referenceDate: string): number {
+  return batches.reduce((sum, batch) => {
+    const daysLeft = diffDaysIso(batch.expiryDate, referenceDate)
+    return daysLeft > 0 ? sum + Math.max(0, batch.quantity) : sum
+  }, 0)
+}
+
+export function computeStockForecast(params: {
+  facilityId: string
+  medicine: Medicine
+  batches: BatchRecord[]
+  history: DailyConsumption[]
+  referenceDate: string
+}): StockForecast {
+  const currentStock = sumActiveStock(params.batches, params.referenceDate)
+  const demand = estimateDailyDemand(params.history, params.referenceDate)
+  const daily = demand.effectiveDailyDemand
+  const daysOfCover = daily > 0 ? Math.round((currentStock / daily) * 10) / 10 : null
+  const predictedStockoutDate =
+    daysOfCover === null ? null : addDaysIso(params.referenceDate, Math.floor(daysOfCover))
+  const riskLevel = classifyStockoutRisk(daysOfCover, params.medicine.isEssential)
+  return {
+    facilityId: params.facilityId,
+    medicineId: params.medicine.id,
+    currentStock,
+    ...demand,
+    daysOfCover,
+    predictedStockoutDate,
+    riskLevel,
+  }
+}

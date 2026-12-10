@@ -1,0 +1,73 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+
+test.describe('MediFlow E2E and Accessibility', () => {
+  test('passes WCAG 2.2 AA axe-core scan at desktop and 320px viewports', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1, name: 'MediFlow' })).toBeVisible()
+
+    const desktopScan = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+    expect(desktopScan.violations).toEqual([])
+
+    await page.setViewportSize({ width: 320, height: 800 })
+    const mobileScan = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+    expect(mobileScan.violations).toEqual([])
+  })
+
+  test('executes A/B/C scenario happy path: explains risk and approves B -> A transfer as Approver', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await expect(
+      page.getByText('Facility B → Facility A ·', { exact: false }).first()
+    ).toBeVisible()
+
+    await page.getByRole('button', { name: /Fac A · Med X/i }).click()
+    const statusRegion = page.getByRole('status').filter({ hasText: /Rule-based fallback|Gemini/i })
+    await expect(statusRegion).toBeVisible({ timeout: 20_000 })
+    await expect(statusRegion).toContainText('Facility A')
+
+    await page.getByRole('button', { name: /Authorised Approver/i }).click()
+    await expect(page.getByText('Authorised Approver mode active')).toBeVisible()
+
+    const approveButtons = page
+      .locator('#proposals')
+      .getByRole('button', { name: 'Approve', exact: true })
+    await expect(approveButtons.first()).toBeVisible()
+    await approveButtons.first().click()
+
+    await expect(page.getByText('PROPOSAL_APPROVED').first()).toBeVisible()
+    await expect(page.getByText('APPROVED').first()).toBeVisible()
+  })
+
+  test('handles Gemini-failure fallback, bilingual EN/HI toggle, and motion pause cleanly', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await page.route('**/api/explain', async (route) => {
+      await route.fulfill({
+        status: 502,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'INTERNAL_ERROR',
+          message: 'Upstream AI gateway unavailable',
+        }),
+      })
+    })
+
+    await page.getByRole('button', { name: /Explain Decision \(Why\?\)/i }).click()
+    await expect(page.getByRole('alert', { name: 'Error notification' })).toContainText(
+      'Upstream AI gateway unavailable'
+    )
+
+    await page.getByRole('button', { name: 'हिन्दी' }).click()
+    await expect(page.getByText('नेटवर्क स्टॉकआउट जोखिम हीटमैप')).toBeVisible()
+
+    await page.getByRole('button', { name: 'एनीमेशन रोकें' }).click()
+    await expect(page.locator('.motion-paused')).toBeVisible()
+  })
+})

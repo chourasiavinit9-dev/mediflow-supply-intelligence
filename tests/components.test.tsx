@@ -1,0 +1,142 @@
+// Uses @testing-library/react backed by react-dom to verify ARIA roles and landmarks.
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { ExplainConsole } from '@/components/mediflow/ExplainConsole'
+import { HeroSection } from '@/components/mediflow/HeroSection'
+import ProposalsPanel from '@/components/mediflow/ProposalsPanel'
+import RiskHeatmapPanel from '@/components/mediflow/RiskHeatmapPanel'
+import { UI_COPY } from '@/components/mediflow/copy'
+import { buildDemoActor } from '@/lib/auth/session'
+import { buildSeededDataset } from '@/lib/data/storeTypes'
+import type { DashboardSnapshot } from '@/lib/types'
+
+function makeSnapshot(role: 'PHARMACIST' | 'SUPPLY_MANAGER' | 'APPROVER'): DashboardSnapshot {
+  const data = buildSeededDataset()
+  return {
+    actor: buildDemoActor(role),
+    facilities: data.facilities,
+    medicines: data.medicines,
+    batches: data.batches,
+    forecasts: [
+      {
+        facilityId: 'FAC-A',
+        medicineId: 'MED-X',
+        currentStock: 5,
+        averageDailyDemand: 1.25,
+        ewmaDailyDemand: 1.25,
+        effectiveDailyDemand: 1.25,
+        weekdayFactor: 1,
+        daysOfCover: 4,
+        predictedStockoutDate: '2026-12-14',
+        riskLevel: 'CRITICAL',
+      },
+    ],
+    expiryAssessments: [],
+    proposals: data.proposals,
+    procurementPlan: [],
+    auditLogs: data.auditLogs,
+    stateHash: 'test-hash',
+  }
+}
+
+describe('MediFlow accessible UI components', () => {
+  it('renders hero landmark, role buttons, and simulated data disclaimer', () => {
+    const snap = makeSnapshot('SUPPLY_MANAGER')
+    render(
+      <HeroSection
+        copy={UI_COPY.en}
+        locale="en"
+        snapshot={snap}
+        isMutating={false}
+        firebaseReady={false}
+        onSwitchRole={vi.fn()}
+        onSignInGoogle={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('heading', { level: 1, name: 'MediFlow' })).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent(/Decision support only/i)
+    expect(screen.getByRole('button', { name: /Authorised Approver/i })).toBeInTheDocument()
+  })
+
+  it('announces AI explanation output via polite live status region', () => {
+    const snap = makeSnapshot('SUPPLY_MANAGER')
+    render(
+      <ExplainConsole
+        copy={UI_COPY.en}
+        facilities={snap.facilities}
+        medicines={snap.medicines}
+        selectedFacility="FAC-A"
+        selectedMedicine="MED-X"
+        focusQuestion=""
+        isLoadingAi={false}
+        explanation={{
+          source: 'rule-based',
+          model: 'deterministic-fallback',
+          cached: false,
+          summary: 'Facility A holds 5 units of Medicine X.',
+          whyShortage: 'Daily demand exceeds cover.',
+          affectedFacilities: ['FAC-A', 'FAC-B'],
+          recommendedActions: ['Approve transfer from Facility B.'],
+          generatedAt: '2026-12-10T08:00:00.000Z',
+        }}
+        onSelectFacility={vi.fn()}
+        onSelectMedicine={vi.fn()}
+        onChangeQuestion={vi.fn()}
+        onExplain={vi.fn()}
+      />
+    )
+    const statusRegion = screen.getByRole('status')
+    expect(statusRegion).toHaveAttribute('aria-live', 'polite')
+    expect(statusRegion).toHaveAttribute('aria-atomic', 'true')
+    expect(statusRegion).toHaveTextContent('Rule-based fallback')
+  })
+
+  it('exposes approve/reject buttons only for Authorised Approver role', () => {
+    const snap = makeSnapshot('APPROVER')
+    const { rerender } = render(
+      <ProposalsPanel
+        title="Proposals"
+        actorRole="APPROVER"
+        facilities={snap.facilities}
+        medicines={snap.medicines}
+        proposals={snap.proposals.slice(0, 1)}
+        isMutating={false}
+        onDecide={vi.fn()}
+        onCreate={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument()
+
+    rerender(
+      <ProposalsPanel
+        title="Proposals"
+        actorRole="PHARMACIST"
+        facilities={snap.facilities}
+        medicines={snap.medicines}
+        proposals={snap.proposals.slice(0, 1)}
+        isMutating={false}
+        onDecide={vi.fn()}
+        onCreate={vi.fn()}
+      />
+    )
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Request Transfer' })).toBeInTheDocument()
+  })
+
+  it('renders semantic risk heatmap table with caption and status badges', () => {
+    const snap = makeSnapshot('SUPPLY_MANAGER')
+    render(
+      <RiskHeatmapPanel
+        title="Network Stockout Risk Heatmap"
+        facilities={snap.facilities}
+        medicines={snap.medicines}
+        forecasts={snap.forecasts}
+        onInspect={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    expect(screen.getByText('CRITICAL')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Risk mix:/i })).toBeInTheDocument()
+  })
+})

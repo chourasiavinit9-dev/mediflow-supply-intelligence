@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { ExpiryInventoryPanel } from '@/components/mediflow/ExpiryInventoryPanel'
 import ProposalsPanel from '@/components/mediflow/ProposalsPanel'
-import { buildWastageSummary } from '@/components/mediflow/wastageSummary'
+import { buildWastageSummary, describeWastagePrevented } from '@/components/mediflow/wastageSummary'
 import { buildDemoActor } from '@/lib/auth/session'
 import { resetMemoryStore } from '@/lib/data/memoryStore'
 import { getDashboardSnapshot } from '@/lib/services/supplyService'
@@ -104,5 +104,45 @@ describe('expiry panel and proposal card', () => {
     expect(
       screen.getByText(/^Wastage prevented: 22 of the 30 units likely to expire unused/)
     ).toBeInTheDocument()
+  })
+})
+
+describe('wastage sentence on proposal cards', () => {
+  it('says the transfer covers a shortage when the batch has no near-expiry stock', () => {
+    expect(
+      describeWastagePrevented({ status: 'PROPOSED', preventedUnits: 0, batchAtRiskUnits: 0 })
+    ).toBe('No near-expiry stock in this batch: this transfer covers a shortage.')
+  })
+
+  it('names the other proposal as the cover when its units are already counted', () => {
+    expect(
+      describeWastagePrevented({ status: 'PROPOSED', preventedUnits: 0, batchAtRiskUnits: 13 })
+    ).toBe(
+      'The 13 units likely to expire unused in this batch are already covered by another proposed transfer.'
+    )
+  })
+
+  it('does not claim savings for a decided proposal', () => {
+    expect(
+      describeWastagePrevented({ status: 'APPROVED', preventedUnits: 0, batchAtRiskUnits: 30 })
+    ).toBe('Wastage figures count proposed transfers only; this one is APPROVED.')
+  })
+
+  it('never renders "0 of the 0" on any seeded proposal card', () => {
+    render(
+      <ProposalsPanel
+        title="Proposals"
+        blocked={[]}
+        actorRole="SUPPLY_MANAGER"
+        facilities={snapshot.facilities}
+        medicines={snapshot.medicines}
+        proposals={snapshot.proposals}
+        assessments={snapshot.expiryAssessments}
+        isMutating={false}
+        onDecide={vi.fn()}
+        onCreate={vi.fn()}
+      />
+    )
+    expect(screen.queryByText(/\b0 of the \d+ units/)).toBeNull()
   })
 })

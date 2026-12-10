@@ -1,5 +1,5 @@
 // Pure avoidable-wastage figures: units likely to expire unused, their cost, and how much proposed transfers prevent.
-import type { BatchExpiryAssessment, Medicine, TransferProposal } from '@/lib/types'
+import type { BatchExpiryAssessment, Medicine, ProposalStatus, TransferProposal } from '@/lib/types'
 
 export interface WastageSummary {
   avoidableUnits: number
@@ -63,4 +63,22 @@ export function buildWastageSummary(params: {
     remainingUnits: avoidableUnits - preventedUnits,
     ...prevention,
   }
+}
+
+/** Plain sentence for a proposal card; never shows a bare "0 of 0" when there is nothing to save. */
+export function describeWastagePrevented(params: {
+  status: ProposalStatus
+  preventedUnits: number
+  batchAtRiskUnits: number
+}): string {
+  if (params.batchAtRiskUnits === 0) {
+    return 'No near-expiry stock in this batch: this transfer covers a shortage.'
+  }
+  if (params.status !== 'PROPOSED') {
+    return `Wastage figures count proposed transfers only; this one is ${params.status}.`
+  }
+  if (params.preventedUnits === 0) {
+    return `The ${params.batchAtRiskUnits} units likely to expire unused in this batch are already covered by another proposed transfer.`
+  }
+  return `Wastage prevented: ${params.preventedUnits} of the ${params.batchAtRiskUnits} units likely to expire unused in this batch`
 }

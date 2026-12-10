@@ -6,6 +6,7 @@ import { INPUT_LIMITS } from '@/lib/constants'
 import type { TransferProposal } from '@/lib/types'
 import { ProposalStatusBadge } from './badges'
 import { ConstraintChecklist } from './ConstraintChecklist'
+import { describeWastagePrevented } from './wastageSummary'
 
 export type DecideHandler = (id: string, decision: 'APPROVED' | 'REJECTED', note: string) => void
 
@@ -128,10 +129,7 @@ function ProposalFacts(params: ProposalFactsProps) {
         {params.donorName} keeps {proposal.donorCoverAfterDays} days of cover
       </li>
       <li>Recipient cover after transfer: {proposal.recipientCoverAfterDays} days</li>
-      <li>
-        Wastage prevented: {params.preventedUnits} of the {params.batchAtRiskUnits} units likely to
-        expire unused in this batch
-      </li>
+      <li>{describeWastagePrevented({ status: proposal.status, ...params })}</li>
     </ul>
   )
 }

@@ -28,18 +28,18 @@ Configuration hints (1)
  RUN  v5.1.2 .
       Coverage enabled with v8
  Test Files  27 passed (27)
-      Tests  212 passed (212)
-   Start at  17:41:50
-   Duration  3.91s (environment 59%, setup 14%, tests 10%, import 9%, transform 4%, worker 3%)
-Environment  jsdom was created 27 times · 17.24s total, 59% of tracked time
+      Tests  216 passed (216)
+   Start at  17:51:53
+   Duration  3.48s (environment 58%, setup 14%, tests 11%, import 11%, transform 4%, worker 3%)
+Environment  jsdom was created 27 times · 14.19s total, 58% of tracked time
              create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
              learn more: https://vitest.dev/guide/improving-performance#test-environments
  % Coverage report from v8
 =============================== Coverage summary ===============================
-Statements   : 95.13% ( 1429/1502 )
-Branches     : 89.9% ( 632/703 )
-Functions    : 94.76% ( 561/592 )
-Lines        : 96.26% ( 1288/1338 )
+Statements   : 95.16% ( 1436/1509 )
+Branches     : 89.98% ( 638/709 )
+Functions    : 94.77% ( 562/593 )
+Lines        : 96.28% ( 1295/1345 )
 ================================================================================
 [exit 0]
 
@@ -48,17 +48,17 @@ Lines        : 96.26% ( 1288/1338 )
 > next build
 ▲ Next.js 16.5.1 (Turbopack)
 - Environments: .env.local
-✓ Running next.config.ts took 55ms
+✓ Running next.config.ts took 54ms
   Creating an optimized production build ...
-✓ Compiled successfully in 440ms
+✓ Compiled successfully in 560ms
   Running TypeScript ...
-  Finished TypeScript in 1038ms ...
+  Finished TypeScript in 1122ms ...
   Collecting page data using 9 workers ...
   Generating static pages using 9 workers (0/9) ...
   Generating static pages using 9 workers (2/9) 
   Generating static pages using 9 workers (4/9) 
   Generating static pages using 9 workers (6/9) 
-✓ Generating static pages using 9 workers (9/9) in 72ms
+✓ Generating static pages using 9 workers (9/9) in 92ms
   Finalizing page optimization ...
 Route (app)
 ┌ ƒ /
@@ -88,13 +88,13 @@ Smoke checks passed: HTML, CSP/XFO headers, 401 auth gate, demo session, explain
 Running 10 tests using 1 worker
   ✓   1 [chromium] › tests/e2e/mediflow.spec.ts:5:3 › MediFlow E2E and Accessibility › passes WCAG 2.2 AA axe-core scan at desktop and 320px viewports (1.8s)
   ✓   2 [chromium] › tests/e2e/mediflow.spec.ts:21:3 › MediFlow E2E and Accessibility › Load demo scenario reproduces the Facility A, B and C worked example exactly (1.2s)
-  ✓   3 [chromium] › tests/e2e/mediflow.spec.ts:59:3 › MediFlow E2E and Accessibility › shows the six-check list, the approval notice and forward-looking risk views (495ms)
-  ✓   4 [chromium] › tests/e2e/mediflow.spec.ts:81:3 › MediFlow E2E and Accessibility › shows the network grid, forecast evidence and the wastage a transfer prevents (386ms)
+  ✓   3 [chromium] › tests/e2e/mediflow.spec.ts:59:3 › MediFlow E2E and Accessibility › shows the six-check list, the approval notice and forward-looking risk views (491ms)
+  ✓   4 [chromium] › tests/e2e/mediflow.spec.ts:81:3 › MediFlow E2E and Accessibility › shows the network grid, forecast evidence and the wastage a transfer prevents (391ms)
   ✓   5 [chromium] › tests/e2e/mediflow.spec.ts:100:3 › MediFlow E2E and Accessibility › requires a reason before an Authorised Approver can reject a proposal (2.3s)
-  ✓   6 [chromium] › tests/e2e/mediflow.spec.ts:120:3 › MediFlow E2E and Accessibility › links all five core features from the main navigation (137ms)
-  ✓   7 [chromium] › tests/e2e/mediflow.spec.ts:136:3 › MediFlow E2E and Accessibility › executes A/B/C scenario happy path: explains risk and approves B -> A transfer as Approver (672ms)
-  ✓   8 [chromium] › tests/e2e/mediflow.spec.ts:162:3 › MediFlow E2E and Accessibility › handles Gemini-failure fallback, bilingual EN/HI toggle, and motion pause cleanly (357ms)
-  ✓   9 [chromium] › tests/e2e/mediflow.spec.ts:189:3 › MediFlow E2E and Accessibility › keeps the keyboard path usable: skip link is first and pharmacists see no approve controls (242ms)
+  ✓   6 [chromium] › tests/e2e/mediflow.spec.ts:120:3 › MediFlow E2E and Accessibility › links all five core features from the main navigation (129ms)
+  ✓   7 [chromium] › tests/e2e/mediflow.spec.ts:136:3 › MediFlow E2E and Accessibility › executes A/B/C scenario happy path: explains risk and approves B -> A transfer as Approver (671ms)
+  ✓   8 [chromium] › tests/e2e/mediflow.spec.ts:162:3 › MediFlow E2E and Accessibility › handles Gemini-failure fallback, bilingual EN/HI toggle, and motion pause cleanly (353ms)
+  ✓   9 [chromium] › tests/e2e/mediflow.spec.ts:189:3 › MediFlow E2E and Accessibility › keeps the keyboard path usable: skip link is first and pharmacists see no approve controls (239ms)
   ✓  10 [chromium] › tests/e2e/mediflow.spec.ts:205:3 › MediFlow E2E and Accessibility › stays axe-clean in Hindi with motion paused (1.3s)
   10 passed (9.8s)
 [exit 0]

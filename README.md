@@ -91,7 +91,7 @@ npm run dev                  # http://localhost:3000
 
 ```bash
 npm run lint && npm run typecheck && npm run format:check && npm run check:exports
-npm run test:coverage        # Vitest: 212 tests in 27 files
+npm run test:coverage        # Vitest: 216 tests in 27 files
 npm run build && npm run test:e2e   # Playwright + axe: 10 tests against next start
 npm run smoke                # boots the production build, probes key routes
 ```
@@ -124,7 +124,7 @@ Next.js 16 (App Router, `src/proxy.ts` nonce CSP), React 19, TypeScript 5 `stric
 | Code Quality      | [CODE_QUALITY.md](CODE_QUALITY.md)           | 93 source files, longest 239 lines, longest function 25, max complexity 10, 0 `any`, 0 clones, 0 lint warnings |
 | Security          | [SECURITY.md](SECURITY.md)                   | Signed sessions, Zod on every input and AI output, nonce CSP, deny-all rules, rate limits                      |
 | Efficiency        | [EFFICIENCY.md](EFFICIENCY.md)               | 1 AI call per action, SHA-256 keyed cache, lazy panels, inline SVG                                             |
-| Testing           | [TESTING.md](TESTING.md)                     | 212 unit tests (96.26% lines, 89.9% branches), 10 E2E tests, smoke, CI                                         |
+| Testing           | [TESTING.md](TESTING.md)                     | 216 unit tests (96.28% lines, 89.98% branches), 10 E2E tests, smoke, CI                                        |
 | Accessibility     | [ACCESSIBILITY.md](ACCESSIBILITY.md)         | WCAG 2.2 AA via axe: 0 violations at desktop, 320 px and Hindi                                                 |
 | Problem Alignment | [PROBLEM_ALIGNMENT.md](PROBLEM_ALIGNMENT.md) | Every requirement quoted and mapped to a UI location, files and a test                                         |
 

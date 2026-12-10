@@ -6,5 +6,6 @@ import { memoryDataStore } from './memoryStore'
 import type { SupplyDataStore } from './storeTypes'
 
 export function getSupplyStore(): SupplyDataStore {
+  if (process.env.MEDIFLOW_STORAGE_MODE === 'memory') return memoryDataStore
   return isFirebaseAdminConfigured() ? firestoreDataStore : memoryDataStore
 }

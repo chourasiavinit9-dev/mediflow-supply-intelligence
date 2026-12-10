@@ -14,6 +14,7 @@ import { resetRateLimitsForTest } from '@/lib/security/rateLimit'
 import type { ActorRole } from '@/lib/types'
 
 const generateContentMock = vi.fn()
+const getAdminAuthMock = vi.fn<() => Promise<unknown>>(async () => null)
 
 vi.mock('@google/genai', () => ({
   GoogleGenAI: class {
@@ -21,6 +22,12 @@ vi.mock('@google/genai', () => ({
       generateContent: generateContentMock,
     }
   },
+}))
+
+vi.mock('@/lib/firebase/admin', () => ({
+  getAdminAuth: () => getAdminAuthMock(),
+  getAdminFirestore: async () => null,
+  isFirebaseAdminConfigured: () => false,
 }))
 
 function makeRequest(params: {
@@ -47,6 +54,8 @@ describe('MediFlow API routes security, workflow, and AI caching', () => {
     resetMemoryStoreForTest()
     resetRateLimitsForTest()
     generateContentMock.mockReset()
+    getAdminAuthMock.mockReset()
+    getAdminAuthMock.mockResolvedValue(null)
     delete process.env.GEMINI_API_KEY
   })
 
@@ -314,6 +323,40 @@ describe('MediFlow API routes security, workflow, and AI caching', () => {
       })
     )
     expect(fbUnconfigured.status).toBe(401)
+
+    getAdminAuthMock.mockResolvedValueOnce({
+      verifyIdToken: vi.fn().mockRejectedValue(new Error('auth/argument-error')),
+    })
+    const fbRejected = await postFirebaseAuth(
+      makeRequest({
+        url: 'http://localhost/api/auth/firebase',
+        method: 'POST',
+        body: { idToken: 'invalid-firebase-id-token-payload' },
+      })
+    )
+    expect(fbRejected.status).toBe(401)
+
+    getAdminAuthMock.mockResolvedValueOnce({
+      verifyIdToken: vi.fn().mockResolvedValue({
+        uid: 'uid-google-1',
+        email: 'pharmacist@hospital.org',
+        email_verified: true,
+        name: 'Verified Clinician',
+      }),
+    })
+    const fbVerified = await postFirebaseAuth(
+      makeRequest({
+        url: 'http://localhost/api/auth/firebase',
+        method: 'POST',
+        body: { idToken: 'valid-firebase-id-token-payload' },
+      })
+    )
+    expect(fbVerified.status).toBe(200)
+    const verifiedJson = (await fbVerified.json()) as {
+      actor: { role: string; authSource: string }
+    }
+    expect(verifiedJson.actor.role).toBe('PHARMACIST')
+    expect(verifiedJson.actor.authSource).toBe('firebase')
 
     const logoutRes = await postLogout(
       makeRequest({ url: 'http://localhost/api/auth/logout', method: 'POST', body: {} })

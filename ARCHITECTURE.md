@@ -15,7 +15,7 @@ MediFlow enforces strict separation across four layers on Next.js 16 (App Router
 Browser UI -> secureRoute (Cookie / Firebase verifyIdToken)
            -> Service Layer (RBAC + State Hash)
            -> Pure Engine (EWMA + FEFO + Constraints)
-           -> Store (Memory or Firestore Admin) + Gemini 2.5 (or rule-based fallback)
+           -> Store (Memory or Firestore Admin) + Gemini 3.5 (or rule-based fallback)
 ```
 
 ## Key Design Decisions & Failure Modes

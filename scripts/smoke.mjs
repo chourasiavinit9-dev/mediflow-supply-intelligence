@@ -21,6 +21,7 @@ async function waitForServer() {
 async function main() {
   const proc = spawn('npx', ['next', 'start', '-p', String(PORT), '-H', '127.0.0.1'], {
     stdio: 'pipe',
+    env: { ...process.env, MEDIFLOW_STORAGE_MODE: 'memory' },
   })
   try {
     await waitForServer()

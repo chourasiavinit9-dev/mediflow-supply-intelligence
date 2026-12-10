@@ -19,6 +19,12 @@ async function writeSeedBatch(db: Firestore, base: NetworkDataset): Promise<void
   await batch.commit()
 }
 
+function sortProposals(items: TransferProposal[]): TransferProposal[] {
+  return [...items].sort(
+    (a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id)
+  )
+}
+
 async function ensureSeededFirestore(): Promise<NetworkDataset> {
   const db = await getAdminFirestore()
   if (!db) throw new Error('Firestore Admin unavailable')
@@ -36,7 +42,7 @@ async function ensureSeededFirestore(): Promise<NetworkDataset> {
   return {
     ...base,
     batches: batchesSnap.docs.map((d) => d.data() as BatchRecord),
-    proposals: proposalsSnap.docs.map((d) => d.data() as TransferProposal),
+    proposals: sortProposals(proposalsSnap.docs.map((d) => d.data() as TransferProposal)),
     auditLogs: logsSnap.docs.map((d) => d.data() as AuditLogEntry),
   }
 }

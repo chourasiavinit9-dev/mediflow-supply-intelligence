@@ -34,56 +34,19 @@ Configuration hints (1)
 
  RUN  v5.1.2 /Users/vinitchaurasia/Downloads/Prompts war
 
- ✓ tests/decisionPolicy.test.ts (3 tests) 7ms
- ✓ tests/engine.test.ts (5 tests) 24ms
+ ✓ tests/decisionPolicy.test.ts (3 tests) 9ms
+ ✓ tests/engine.test.ts (5 tests) 22ms
  ✓ tests/schemas.test.ts (7 tests) 4ms
 stderr | tests/routes.test.ts > MediFlow API routes security, workflow, and AI caching > falls back across Gemini models on 503 and caches valid Gemini responses by hash
 [mediflow] gemini_model_failed {"model":"gemini-3.5-flash-lite","name":"Error"}
 
- ✓ tests/routes.test.ts (9 tests) 47ms
- ✓ tests/components.test.tsx (4 tests) 73ms
+ ✓ tests/routes.test.ts (9 tests) 43ms
+ ✓ tests/components.test.tsx (4 tests) 72ms
 
  Test Files  5 passed (5)
       Tests  28 passed (28)
-   Start at  13:35:04
-   Duration  870ms (environment 72%, setup 14%, import 7%, tests 5%, transform 3%)
-
-
-=== npm run build ===
-
-> mediflow@0.1.0 build
-> next build
-
-▲ Next.js 16.5.1 (Turbopack)
-- Environments: .env.local
-✓ Running next.config.ts took 59ms
-
-  Creating an optimized production build ...
-✓ Compiled successfully in 700ms
-  Running TypeScript ...
-  Finished TypeScript in 1052ms ...
-  Collecting page data using 9 workers ...
-  Generating static pages using 9 workers (0/8) ...
-  Generating static pages using 9 workers (2/8) 
-  Generating static pages using 9 workers (4/8) 
-  Generating static pages using 9 workers (6/8) 
-✓ Generating static pages using 9 workers (8/8) in 67ms
-  Finalizing page optimization ...
-
-Route (app)
-┌ ƒ /
-├ ○ /_not-found
-├ ƒ /api/auth/demo
-├ ƒ /api/auth/firebase
-├ ƒ /api/auth/logout
-├ ƒ /api/dashboard
-├ ƒ /api/explain
-├ ƒ /api/proposals
-└ ƒ /api/proposals/[id]
-
-
-○  (Static)   prerendered as static content
-ƒ  (Dynamic)  server-rendered on demand
+   Start at  13:56:41
+   Duration  696ms (environment 71%, setup 11%, import 8%, tests 7%, transform 3%, worker 1%)
 
 
 === npm run test:e2e ===
@@ -94,11 +57,11 @@ Route (app)
 
 Running 3 tests using 1 worker
 
-  ✓  1 [chromium] › tests/e2e/mediflow.spec.ts:5:3 › MediFlow E2E and Accessibility › passes WCAG 2.2 AA axe-core scan at desktop and 320px viewports (1.1s)
-  ✓  2 [chromium] › tests/e2e/mediflow.spec.ts:21:3 › MediFlow E2E and Accessibility › executes A/B/C scenario happy path: explains risk and approves B -> A transfer as Approver (2.1s)
-  ✓  3 [chromium] › tests/e2e/mediflow.spec.ts:47:3 › MediFlow E2E and Accessibility › handles Gemini-failure fallback, bilingual EN/HI toggle, and motion pause cleanly (294ms)
+  ✓  1 [chromium] › tests/e2e/mediflow.spec.ts:5:3 › MediFlow E2E and Accessibility › passes WCAG 2.2 AA axe-core scan at desktop and 320px viewports (996ms)
+  ✓  2 [chromium] › tests/e2e/mediflow.spec.ts:21:3 › MediFlow E2E and Accessibility › executes A/B/C scenario happy path: explains risk and approves B -> A transfer as Approver (2.0s)
+  ✓  3 [chromium] › tests/e2e/mediflow.spec.ts:47:3 › MediFlow E2E and Accessibility › handles Gemini-failure fallback, bilingual EN/HI toggle, and motion pause cleanly (295ms)
 
-  3 passed (4.4s)
+  3 passed (4.1s)
 
 === npm run smoke ===
 
@@ -107,7 +70,7 @@ Running 3 tests using 1 worker
 
 Smoke checks passed: HTML, CSP/XFO headers, 401 auth gate, demo session, explain endpoint
 
-=== npm run score ===
+=== npm run score (clean working tree without gitignored .env.local) ===
 
 > mediflow@0.1.0 score
 > node scripts/score-check.mjs

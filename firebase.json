@@ -1,0 +1,14 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "MediFlow Supply Intelligence",
+        "supportEmail": "chourasiavinit9@gmail.com"
+      }
+    }
+  }
+}

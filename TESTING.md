@@ -19,6 +19,6 @@
 ## What Is Not Covered Here
 
 - Live Google Gemini calls inside automated CI (Vitest mocks `@google/genai` for deterministic offline testing; live `gemini-3.5-flash-lite` structured generation and cache-hit verification passed against both `.env.local` and the Vercel production deployment).
-- Live Firebase Auth popup sign-in and live Firestore Cloud transactions (no Firebase project credentials are stored in this repo; [firestoreStore.ts](src/lib/data/firestoreStore.ts) and [firestore.rules](firestore.rules) require a configured Firebase project to execute remotely).
+- Live Firebase Auth popup sign-in and interactive Google OAuth consent in Chromium (Firebase project `mediflow-supply-2026`, Standard `(default)` Firestore in `asia-south1`, deny-all [firestore.rules](firestore.rules), and Google Sign-In authorized domains are provisioned and verified via live Admin SDK seeding and `POST /api/auth/firebase`; automated Vitest and Playwright runs use `MEDIFLOW_STORAGE_MODE=memory` so CI and tests stay credential-free and never mutate live Firestore state).
 
 See [test-results.txt](test-results.txt) for verbatim captured command outputs.

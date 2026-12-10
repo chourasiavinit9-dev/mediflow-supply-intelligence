@@ -4,6 +4,8 @@ import type { App } from 'firebase-admin/app'
 import type { Auth } from 'firebase-admin/auth'
 import type { Firestore } from 'firebase-admin/firestore'
 
+let cachedDb: Firestore | null = null
+
 function getFirebaseCredentials(): {
   projectId: string
   clientEmail: string
@@ -35,8 +37,14 @@ export async function getAdminAuth(): Promise<Auth | null> {
 }
 
 export async function getAdminFirestore(): Promise<Firestore | null> {
+  if (cachedDb) return cachedDb
   const app = await getAdminApp()
   if (!app) return null
-  const { getFirestore } = await import('firebase-admin/firestore')
-  return getFirestore(app)
+  const { getFirestore, initializeFirestore } = await import('firebase-admin/firestore')
+  try {
+    cachedDb = initializeFirestore(app, { preferRest: true })
+  } catch {
+    cachedDb = getFirestore(app)
+  }
+  return cachedDb
 }

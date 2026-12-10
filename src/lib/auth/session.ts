@@ -70,18 +70,22 @@ export function buildDemoActor(role: ActorRole, facilityId?: string): VerifiedAc
 export async function verifyFirebaseBearerToken(idToken: string): Promise<VerifiedActor | null> {
   const adminAuth = await getAdminAuth()
   if (!adminAuth) return null
-  const decoded = await adminAuth.verifyIdToken(idToken, true)
-  if (!decoded.email_verified || !decoded.email) return null
-  const claimRole = ActorRoleSchema.safeParse(decoded.role)
-  const role: ActorRole = claimRole.success ? claimRole.data : 'PHARMACIST'
-  const facilityClaim = typeof decoded.facilityId === 'string' ? decoded.facilityId : null
-  return {
-    uid: decoded.uid,
-    email: decoded.email,
-    name: typeof decoded.name === 'string' ? decoded.name : decoded.email,
-    role,
-    facilityId: role === 'PHARMACIST' ? (facilityClaim ?? 'FAC-A') : null,
-    authSource: 'firebase',
+  try {
+    const decoded = await adminAuth.verifyIdToken(idToken, true)
+    if (!decoded.email_verified || !decoded.email) return null
+    const claimRole = ActorRoleSchema.safeParse(decoded.role)
+    const role: ActorRole = claimRole.success ? claimRole.data : 'PHARMACIST'
+    const facilityClaim = typeof decoded.facilityId === 'string' ? decoded.facilityId : null
+    return {
+      uid: decoded.uid,
+      email: decoded.email,
+      name: typeof decoded.name === 'string' ? decoded.name : decoded.email,
+      role,
+      facilityId: role === 'PHARMACIST' ? (facilityClaim ?? 'FAC-A') : null,
+      authSource: 'firebase',
+    }
+  } catch {
+    return null
   }
 }
 

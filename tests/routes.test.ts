@@ -1,4 +1,3 @@
-import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { POST as postDemoAuth } from '@/app/api/auth/demo/route'
 import { POST as postFirebaseAuth } from '@/app/api/auth/firebase/route'
@@ -7,11 +6,10 @@ import { GET as getDashboard } from '@/app/api/dashboard/route'
 import { POST as postExplain } from '@/app/api/explain/route'
 import { PATCH as patchProposal } from '@/app/api/proposals/[id]/route'
 import { POST as postProposal } from '@/app/api/proposals/route'
-import { buildDemoActor, createSignedSessionToken } from '@/lib/auth/session'
 import { SECURITY_LIMITS } from '@/lib/constants'
 import { resetMemoryStore } from '@/lib/data/memoryStore'
 import { resetRateLimitsForTest } from '@/lib/security/rateLimit'
-import type { ActorRole } from '@/lib/types'
+import { makeRequest } from './routeHelpers'
 
 const generateContentMock = vi.fn()
 const getAdminAuthMock = vi.fn<() => Promise<unknown>>(async () => null)
@@ -29,25 +27,6 @@ vi.mock('@/lib/firebase/admin', () => ({
   getAdminFirestore: async () => null,
   isFirebaseAdminConfigured: () => false,
 }))
-
-function makeRequest(params: {
-  url: string
-  method?: string
-  body?: unknown
-  role?: ActorRole
-  facilityId?: string
-}): NextRequest {
-  const headers = new Headers({ 'Content-Type': 'application/json' })
-  if (params.role) {
-    const token = createSignedSessionToken(buildDemoActor(params.role, params.facilityId))
-    headers.set('cookie', `${SECURITY_LIMITS.SESSION_COOKIE_NAME}=${token}`)
-  }
-  return new NextRequest(params.url, {
-    method: params.method ?? 'GET',
-    headers,
-    body: params.body !== undefined ? JSON.stringify(params.body) : undefined,
-  })
-}
 
 describe('MediFlow API routes security, workflow, and AI caching', () => {
   beforeEach(() => {
@@ -243,66 +222,6 @@ describe('MediFlow API routes security, workflow, and AI caching', () => {
       })
     )
     expect(reProposeRes.status).toBe(409)
-  })
-
-  it('returns honest rule-based fallback when Gemini key is absent or models fail', async () => {
-    const res = await postExplain(
-      makeRequest({
-        url: 'http://localhost/api/explain',
-        method: 'POST',
-        role: 'SUPPLY_MANAGER',
-        body: { medicineId: 'MED-X', recipientFacilityId: 'FAC-A' },
-      })
-    )
-    const data = (await res.json()) as { explanation: { source: string; summary: string } }
-    expect(res.status).toBe(200)
-    expect(data.explanation.source).toBe('rule-based')
-    expect(data.explanation.summary).toContain('Facility A')
-  })
-
-  it('falls back across Gemini models on 503 and caches valid Gemini responses by hash', async () => {
-    process.env.GEMINI_API_KEY = 'test-only-placeholder-key-not-real'
-    generateContentMock
-      .mockRejectedValueOnce(new Error('503 Service Unavailable'))
-      .mockResolvedValueOnce({
-        text: JSON.stringify({
-          summary: 'Facility A holds 5 units of Medicine X with ~4 days cover.',
-          whyShortage: 'Daily EWMA demand is 1.2 units/day while Facility B has near-expiry stock.',
-          affectedFacilities: ['FAC-A', 'FAC-B'],
-          recommendedActions: ['Approve B -> A transfer from LOT-BX1 before expiry.'],
-          expectedEffect: 'Cover at Facility A rises to 22.5 days after the transfer.',
-        }),
-      })
-
-    const first = await postExplain(
-      makeRequest({
-        url: 'http://localhost/api/explain',
-        method: 'POST',
-        role: 'SUPPLY_MANAGER',
-        body: { medicineId: 'MED-X', recipientFacilityId: 'FAC-A' },
-      })
-    )
-    const firstJson = (await first.json()) as {
-      explanation: { source: string; model: string; cached: boolean }
-    }
-    expect(first.status).toBe(200)
-    expect(firstJson.explanation.source).toBe('gemini')
-    expect(firstJson.explanation.model).toBe('gemini-3.5-flash')
-    expect(firstJson.explanation.cached).toBe(false)
-    expect(generateContentMock).toHaveBeenCalledTimes(2)
-
-    const second = await postExplain(
-      makeRequest({
-        url: 'http://localhost/api/explain',
-        method: 'POST',
-        role: 'SUPPLY_MANAGER',
-        body: { medicineId: 'MED-X', recipientFacilityId: 'FAC-A' },
-      })
-    )
-    const secondJson = (await second.json()) as { explanation: { cached: boolean } }
-    expect(second.status).toBe(200)
-    expect(secondJson.explanation.cached).toBe(true)
-    expect(generateContentMock).toHaveBeenCalledTimes(2)
   })
 
   it('validates firebase login token failures and clears cookie on logout', async () => {

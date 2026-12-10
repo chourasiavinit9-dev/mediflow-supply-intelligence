@@ -1,0 +1,184 @@
+// Interaction tests for the proposals panel (decisions, request form, checklist) and the explain console.
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { ExplainConsole } from '@/components/mediflow/ExplainConsole'
+import ProposalsPanel from '@/components/mediflow/ProposalsPanel'
+import { UI_COPY } from '@/components/mediflow/copy'
+import { SECURITY_LIMITS } from '@/lib/constants'
+import { buildSeededDataset } from '@/lib/data/seedDataset'
+
+const dataset = buildSeededDataset()
+
+describe('ProposalsPanel interactions', () => {
+  const baseProps = {
+    title: 'Proposals',
+    facilities: dataset.facilities,
+    medicines: dataset.medicines,
+    proposals: dataset.proposals.slice(0, 1),
+    blocked: [],
+    assessments: [],
+    isMutating: false,
+  }
+
+  it('sends the typed approval note with the chosen decision', () => {
+    const onDecide = vi.fn()
+    render(
+      <ProposalsPanel {...baseProps} actorRole="APPROVER" onDecide={onDecide} onCreate={vi.fn()} />
+    )
+    const proposalId = baseProps.proposals[0]!.id
+    fireEvent.change(screen.getByLabelText(`Approval note for ${proposalId}`), {
+      target: { value: 'Cold chain verified' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
+    expect(onDecide).toHaveBeenCalledWith(proposalId, 'REJECTED', 'Cold chain verified')
+  })
+
+  it('disables decisions while a request is in flight and hides them for decided proposals', () => {
+    const { rerender } = render(
+      <ProposalsPanel
+        {...baseProps}
+        isMutating
+        actorRole="APPROVER"
+        onDecide={vi.fn()}
+        onCreate={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
+    const decided = [{ ...baseProps.proposals[0]!, status: 'APPROVED' as const }]
+    rerender(
+      <ProposalsPanel
+        {...baseProps}
+        proposals={decided}
+        actorRole="APPROVER"
+        onDecide={vi.fn()}
+        onCreate={vi.fn()}
+      />
+    )
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+  })
+
+  it('submits the default Facility B to Facility A request for Medicine X', () => {
+    const onCreate = vi.fn()
+    render(
+      <ProposalsPanel
+        {...baseProps}
+        actorRole="PHARMACIST"
+        onDecide={vi.fn()}
+        onCreate={onCreate}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Request Transfer' }))
+    expect(onCreate).toHaveBeenCalledWith({
+      donorFacilityId: 'FAC-B',
+      recipientFacilityId: 'FAC-A',
+      medicineId: 'MED-X',
+    })
+  })
+
+  it('shows every constraint check as pass or fail text with an icon', () => {
+    render(
+      <ProposalsPanel
+        {...baseProps}
+        actorRole="SUPPLY_MANAGER"
+        onDecide={vi.fn()}
+        onCreate={vi.fn()}
+      />
+    )
+    const proposalId = baseProps.proposals[0]!.id
+    const checklist = screen.getByRole('list', { name: `Constraint checks for ${proposalId}` })
+    const checks = within(checklist).getAllByRole('listitem')
+    expect(checks).toHaveLength(6)
+    expect(checks[0]).toHaveTextContent('PASS · Donor batch stock:')
+  })
+})
+
+describe('ExplainConsole interactions', () => {
+  const baseProps = {
+    copy: UI_COPY.en,
+    facilities: dataset.facilities,
+    medicines: dataset.medicines,
+    selectedFacility: 'FAC-A',
+    selectedMedicine: 'MED-X',
+    focusQuestion: 'Why now?',
+    explanation: null,
+  }
+
+  it('announces loading in the live region and disables the action button', () => {
+    render(
+      <ExplainConsole
+        {...baseProps}
+        isLoadingAi
+        onSelectFacility={vi.fn()}
+        onSelectMedicine={vi.fn()}
+        onChangeQuestion={vi.fn()}
+        onExplain={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(UI_COPY.en.explaining)
+    expect(screen.getByRole('button', { name: UI_COPY.en.explaining })).toBeDisabled()
+  })
+
+  it('requests an explanation for the selected pair and question', () => {
+    const onExplain = vi.fn()
+    render(
+      <ExplainConsole
+        {...baseProps}
+        isLoadingAi={false}
+        onSelectFacility={vi.fn()}
+        onSelectMedicine={vi.fn()}
+        onChangeQuestion={vi.fn()}
+        onExplain={onExplain}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: UI_COPY.en.explainButton }))
+    expect(onExplain).toHaveBeenCalledWith('MED-X', 'FAC-A', 'Why now?')
+    expect(screen.getByLabelText(/Optional question/)).toHaveAttribute(
+      'maxLength',
+      String(SECURITY_LIMITS.MAX_PROMPT_INPUT_CHARS)
+    )
+  })
+
+  it('applies a scenario preset to all three inputs and explains it', () => {
+    const handlers = {
+      onSelectFacility: vi.fn(),
+      onSelectMedicine: vi.fn(),
+      onChangeQuestion: vi.fn(),
+      onExplain: vi.fn(),
+    }
+    render(<ExplainConsole {...baseProps} isLoadingAi={false} {...handlers} />)
+    fireEvent.click(screen.getByRole('button', { name: /Fac B · Med Y/ }))
+    expect(handlers.onSelectFacility).toHaveBeenCalledWith('FAC-B')
+    expect(handlers.onSelectMedicine).toHaveBeenCalledWith('MED-Y')
+    expect(handlers.onExplain).toHaveBeenCalledWith(
+      'MED-Y',
+      'FAC-B',
+      expect.stringContaining('Facility A')
+    )
+  })
+
+  it('marks cached Gemini answers and labels the model', () => {
+    render(
+      <ExplainConsole
+        {...baseProps}
+        isLoadingAi={false}
+        explanation={{
+          source: 'gemini',
+          model: 'gemini-3.5-flash',
+          cached: true,
+          summary: 'Facility A is short.',
+          whyShortage: 'Demand exceeds stock.',
+          affectedFacilities: ['FAC-A'],
+          recommendedActions: ['Transfer from B.'],
+          expectedEffect: 'Cover rises to 22.5 days after the transfer.',
+          generatedAt: '2026-12-10T00:00:00.000Z',
+        }}
+        onSelectFacility={vi.fn()}
+        onSelectMedicine={vi.fn()}
+        onChangeQuestion={vi.fn()}
+        onExplain={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Gemini (gemini-3.5-flash)')
+    expect(screen.getByRole('status')).toHaveTextContent('Cache hit')
+  })
+})

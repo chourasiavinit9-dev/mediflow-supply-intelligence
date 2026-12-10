@@ -91,7 +91,7 @@ npm run dev                  # http://localhost:3000
 
 ```bash
 npm run lint && npm run typecheck && npm run format:check && npm run check:exports
-npm run test:coverage        # Vitest: 157 tests in 16 files
+npm run test:coverage        # Vitest: 167 tests in 19 files
 npm run build && npm run test:e2e   # Playwright + axe: 8 tests against next start
 npm run smoke                # boots the production build, probes key routes
 npm run score                # the pre-submit gate (lint, types, build, tests, E2E, static checks)
@@ -109,7 +109,7 @@ Requires Node.js `>= 22`. Without keys the app runs fully in memory and uses the
 | `src/lib/data/**`            | Store contract with in-memory and Firestore Admin adapters             | [store.ts](src/lib/data/store.ts)                              |
 | `src/lib/auth/**`            | Signed session cookie, Firebase token check, `secureRoute`             | [session.ts](src/lib/auth/session.ts)                          |
 | `src/components/mediflow/**` | Accessible UI: five feature sections, demo panel, state hook           | [MediFlowShell.tsx](src/components/mediflow/MediFlowShell.tsx) |
-| `tests/**`                   | 16 Vitest files and a Playwright + axe spec                            | [mediflow.spec.ts](tests/e2e/mediflow.spec.ts)                 |
+| `tests/**`                   | 19 Vitest files and a Playwright + axe spec                            | [mediflow.spec.ts](tests/e2e/mediflow.spec.ts)                 |
 
 ## 9. Technology and Google Services
 
@@ -125,7 +125,7 @@ Next.js 16 (App Router, `src/proxy.ts` nonce CSP), React 19, TypeScript 5 `stric
 | Code Quality      | [CODE_QUALITY.md](CODE_QUALITY.md)           | 88 source files, longest 237 lines, longest function 25, max complexity 10, 0 `any`, 0 clones, 0 lint warnings |
 | Security          | [SECURITY.md](SECURITY.md)                   | Signed sessions, Zod on every input and AI output, nonce CSP, deny-all rules, rate limits                      |
 | Efficiency        | [EFFICIENCY.md](EFFICIENCY.md)               | 1 AI call per action, SHA-256 keyed cache, lazy panels, inline SVG                                             |
-| Testing           | [TESTING.md](TESTING.md)                     | 157 unit tests (94.51% lines), 8 E2E tests, smoke, CI                                                          |
+| Testing           | [TESTING.md](TESTING.md)                     | 167 unit tests (94.54% lines), 8 E2E tests, smoke, CI                                                          |
 | Accessibility     | [ACCESSIBILITY.md](ACCESSIBILITY.md)         | WCAG 2.2 AA via axe: 0 violations at desktop, 320 px and Hindi                                                 |
 | Problem Alignment | [PROBLEM_ALIGNMENT.md](PROBLEM_ALIGNMENT.md) | Every requirement quoted and mapped to a UI location, files and a test                                         |
 

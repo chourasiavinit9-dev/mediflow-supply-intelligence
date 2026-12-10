@@ -21,21 +21,21 @@ Configuration hints (1)
 === npm run test:coverage ===
 > mediflow@0.1.0 test:coverage
 > vitest run --coverage
- RUN  v5.1.2 /Users/vinitchaurasia/Downloads/Prompts war
+ RUN  v5.1.2 .
       Coverage enabled with v8
- Test Files  14 passed (14)
-      Tests  139 passed (139)
-   Start at  14:37:58
-   Duration  1.88s (environment 63%, setup 14%, tests 10%, import 7%, transform 4%, worker 3%)
-Environment  jsdom was created 14 times · 7.60s total, 63% of tracked time
+ Test Files  19 passed (19)
+      Tests  167 passed (167)
+   Start at  15:22:35
+   Duration  2.54s (environment 59%, setup 15%, tests 10%, import 8%, transform 5%, worker 3%)
+Environment  jsdom was created 19 times · 9.62s total, 59% of tracked time
              create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
              learn more: https://vitest.dev/guide/improving-performance#test-environments
  % Coverage report from v8
 =============================== Coverage summary ===============================
-Statements   : 93.8% ( 939/1001 )
-Branches     : 84.17% ( 367/436 )
-Functions    : 93.88% ( 353/376 )
-Lines        : 95.86% ( 858/895 )
+Statements   : 92.63% ( 1233/1331 )
+Branches     : 83.01% ( 523/630 )
+Functions    : 92.87% ( 482/519 )
+Lines        : 94.54% ( 1126/1191 )
 ================================================================================
 
 === npm run build ===
@@ -43,17 +43,17 @@ Lines        : 95.86% ( 858/895 )
 > next build
 ▲ Next.js 16.5.1 (Turbopack)
 - Environments: .env.local
-✓ Running next.config.ts took 56ms
+✓ Running next.config.ts took 54ms
   Creating an optimized production build ...
-✓ Compiled successfully in 408ms
+✓ Compiled successfully in 370ms
   Running TypeScript ...
-  Finished TypeScript in 866ms ...
+  Finished TypeScript in 883ms ...
   Collecting page data using 9 workers ...
-  Generating static pages using 9 workers (0/8) ...
-  Generating static pages using 9 workers (2/8) 
-  Generating static pages using 9 workers (4/8) 
-  Generating static pages using 9 workers (6/8) 
-✓ Generating static pages using 9 workers (8/8) in 78ms
+  Generating static pages using 9 workers (0/9) ...
+  Generating static pages using 9 workers (2/9) 
+  Generating static pages using 9 workers (4/9) 
+  Generating static pages using 9 workers (6/9) 
+✓ Generating static pages using 9 workers (9/9) in 77ms
   Finalizing page optimization ...
 Route (app)
 ┌ ƒ /
@@ -62,6 +62,7 @@ Route (app)
 ├ ƒ /api/auth/firebase
 ├ ƒ /api/auth/logout
 ├ ƒ /api/dashboard
+├ ƒ /api/demo/reset
 ├ ƒ /api/explain
 ├ ƒ /api/proposals
 └ ƒ /api/proposals/[id]
@@ -77,13 +78,16 @@ Smoke checks passed: HTML, CSP/XFO headers, 401 auth gate, demo session, explain
 === npm run test:e2e ===
 > mediflow@0.1.0 test:e2e
 > playwright test
-Running 5 tests using 1 worker
-  ✓  1 [chromium] › tests/e2e/mediflow.spec.ts:5:3 › MediFlow E2E and Accessibility › passes WCAG 2.2 AA axe-core scan at desktop and 320px viewports (1.1s)
-  ✓  2 [chromium] › tests/e2e/mediflow.spec.ts:21:3 › MediFlow E2E and Accessibility › executes A/B/C scenario happy path: explains risk and approves B -> A transfer as Approver (2.6s)
-  ✓  3 [chromium] › tests/e2e/mediflow.spec.ts:47:3 › MediFlow E2E and Accessibility › handles Gemini-failure fallback, bilingual EN/HI toggle, and motion pause cleanly (313ms)
-  ✓  4 [chromium] › tests/e2e/mediflow.spec.ts:74:3 › MediFlow E2E and Accessibility › keeps the keyboard path usable: skip link is first and pharmacists see no approve controls (205ms)
-  ✓  5 [chromium] › tests/e2e/mediflow.spec.ts:90:3 › MediFlow E2E and Accessibility › stays axe-clean in Hindi with motion paused (768ms)
-  5 passed (5.9s)
+Running 8 tests using 1 worker
+  ✓  1 [chromium] › tests/e2e/mediflow.spec.ts:5:3 › MediFlow E2E and Accessibility › passes WCAG 2.2 AA axe-core scan at desktop and 320px viewports (1.6s)
+  ✓  2 [chromium] › tests/e2e/mediflow.spec.ts:21:3 › MediFlow E2E and Accessibility › Load demo scenario reproduces the Facility A, B and C worked example exactly (1.1s)
+  ✓  3 [chromium] › tests/e2e/mediflow.spec.ts:59:3 › MediFlow E2E and Accessibility › shows the six-check list, the approval notice and forward-looking risk views (480ms)
+  ✓  4 [chromium] › tests/e2e/mediflow.spec.ts:79:3 › MediFlow E2E and Accessibility › links all five core features from the main navigation (131ms)
+  ✓  5 [chromium] › tests/e2e/mediflow.spec.ts:94:3 › MediFlow E2E and Accessibility › executes A/B/C scenario happy path: explains risk and approves B -> A transfer as Approver (761ms)
+  ✓  6 [chromium] › tests/e2e/mediflow.spec.ts:120:3 › MediFlow E2E and Accessibility › handles Gemini-failure fallback, bilingual EN/HI toggle, and motion pause cleanly (354ms)
+  ✓  7 [chromium] › tests/e2e/mediflow.spec.ts:147:3 › MediFlow E2E and Accessibility › keeps the keyboard path usable: skip link is first and pharmacists see no approve controls (217ms)
+  ✓  8 [chromium] › tests/e2e/mediflow.spec.ts:163:3 › MediFlow E2E and Accessibility › stays axe-clean in Hindi with motion paused (1.1s)
+  8 passed (6.7s)
 
 === npm run score ===
 > mediflow@0.1.0 score

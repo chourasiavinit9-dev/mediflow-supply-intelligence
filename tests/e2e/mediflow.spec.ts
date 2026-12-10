@@ -49,6 +49,11 @@ test.describe('MediFlow E2E and Accessibility', () => {
       '22 units'
     )
     await expect(page.getByText(/AI · Gemini|Rule-based fallback/).first()).toBeVisible()
+
+    const scan = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+    expect(scan.violations).toEqual([])
   })
 
   test('shows the six-check list, the approval notice and forward-looking risk views', async ({

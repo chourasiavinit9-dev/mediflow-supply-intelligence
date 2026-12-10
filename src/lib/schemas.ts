@@ -36,6 +36,9 @@ export const SessionTokenPayloadSchema = z.object({
   exp: z.number().int().positive(),
 })
 
+/** The demo reset takes no parameters; an empty strict object rejects unexpected input. */
+export const DemoResetRequestSchema = z.object({}).strict()
+
 export const DemoSessionRequestSchema = z.object({
   role: ActorRoleSchema,
   facilityId: FacilityIdSchema.optional(),

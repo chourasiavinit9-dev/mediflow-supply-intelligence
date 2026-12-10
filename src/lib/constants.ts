@@ -94,7 +94,6 @@ export const TRANSPORT_LIMITS = {
 
 export const TIMELINE_CONFIG = {
   HORIZON_DAYS: 14,
-  WEEK_DAYS: 7,
   MAX_ROWS: 10,
 } as const
 

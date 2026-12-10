@@ -27,6 +27,18 @@ function isStockingOutWithin(forecast: StockForecast, horizonDays: number): bool
   )
 }
 
+function toTimelineRow(forecast: StockForecast, horizonDays: number): RiskTimelineRow | null {
+  if (forecast.daysOfCover === null || forecast.predictedStockoutDate === null) return null
+  return {
+    facilityId: forecast.facilityId,
+    medicineId: forecast.medicineId,
+    riskLevel: forecast.riskLevel,
+    daysOfCover: forecast.daysOfCover,
+    predictedStockoutDate: forecast.predictedStockoutDate,
+    projectedStock: projectStock(forecast, horizonDays),
+  }
+}
+
 /** Facilities that will run out inside the horizon, soonest first, with day-by-day projections. */
 export function buildRiskTimeline(
   forecasts: StockForecast[],
@@ -36,18 +48,6 @@ export function buildRiskTimeline(
     .filter((forecast) => isStockingOutWithin(forecast, horizonDays))
     .sort((a, b) => (a.daysOfCover ?? 0) - (b.daysOfCover ?? 0))
     .slice(0, TIMELINE_CONFIG.MAX_ROWS)
-    .flatMap((forecast) =>
-      forecast.daysOfCover === null || forecast.predictedStockoutDate === null
-        ? []
-        : [
-            {
-              facilityId: forecast.facilityId,
-              medicineId: forecast.medicineId,
-              riskLevel: forecast.riskLevel,
-              daysOfCover: forecast.daysOfCover,
-              predictedStockoutDate: forecast.predictedStockoutDate,
-              projectedStock: projectStock(forecast, horizonDays),
-            },
-          ]
-    )
+    .map((forecast) => toTimelineRow(forecast, horizonDays))
+    .filter((row): row is RiskTimelineRow => row !== null)
 }

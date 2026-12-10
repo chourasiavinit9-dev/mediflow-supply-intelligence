@@ -2,273 +2,142 @@
 
 [![CI](https://github.com/chourasiavinit9-dev/mediflow-supply-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/chourasiavinit9-dev/mediflow-supply-intelligence/actions/workflows/ci.yml)
 
-**Live Demo:** https://mediflow-supply-intelligence.vercel.app
+A hospital pharmacy runs out of an essential medicine while a nearby facility holds unused stock of it, because the two cannot see, predict or coordinate their inventory. MediFlow forecasts shortages days ahead, flags stock that will expire unused, proposes constraint-checked transfers for an authorised approver, and has Gemini explain each decision over numbers computed by a deterministic engine.
 
-A hospital pharmacy runs out of an essential medicine while a nearby facility holds surplus stock that risks expiring unused. MediFlow predicts shortages using deterministic EWMA demand forecasting, detects FEFO expiry waste, recommends constraint-checked transfers, and uses Gemini to explain every decision.
+**Hosted demo (Vercel, deployed from this repo; may lag `main`):** https://mediflow-supply-intelligence.vercel.app
 
-**Disclaimer:** Simulated supply-chain data only. Decision support only — not medical advice. Human approver sign-off is required before any transfer or procurement.
+**Disclaimer:** Simulated supply-chain data only. Decision support only, not medical advice. A human approver must sign off before any transfer or procurement; nothing is executed automatically.
 
 ## Contents
 
-1. [Chosen Vertical](#1-chosen-vertical)
-2. [Approach & Context-to-Decision Logic](#2-approach--context-to-decision-logic)
-3. [Core Algorithm & Workflow](#3-core-algorithm--workflow)
-4. [How the Solution Works](#4-how-the-solution-works)
-5. [End-to-End User Journey](#5-end-to-end-user-journey)
-6. [Technology Stack](#6-technology-stack)
-7. [Assumptions Made](#7-assumptions-made)
-8. [Security & Defence Architecture](#8-security--defence-architecture)
-9. [Accessibility](#9-accessibility)
-10. [Google Services Used & Setup](#10-google-services-used--setup)
-11. [Project Directory Structure](#11-project-directory-structure)
-12. [Automated Test Results Scoreboard](#12-automated-test-results-scoreboard)
-13. [Final Evaluation Scorecard](#13-final-evaluation-scorecard)
-14. [How Each Criterion Is Met](#14-how-each-criterion-is-met)
-15. [License](#15-license)
+[Vertical](#1-chosen-vertical) · [Approach and logic](#2-approach-and-context-to-decision-logic) · [How it works](#3-how-it-works) · [Worked example](#4-the-worked-example-facilities-a-b-and-c) · [Five core features](#5-where-each-core-feature-lives) · [Assumptions](#6-assumptions) · [Setup and tests](#7-setup-and-test-commands) · [Code map](#8-code-map) · [Stack and Google services](#9-technology-and-google-services) · [Criteria](#10-how-each-criterion-is-met) · [Limits](#11-honest-limits) · [License](#12-license)
 
 ## 1. Chosen Vertical
 
-**Healthcare supply-chain coordinator** — built for three verified personas:
+**Healthcare supply-chain coordinator**, with three verified personas:
 
-- **Hospital Pharmacist (`PHARMACIST`)**: views assigned facility inventory/forecasts and submits transfer requests.
-- **Regional Supply Manager (`SUPPLY_MANAGER`)**: monitors all 6 facilities, inspects cross-network risk, and proposes transfers.
-- **Authorised Approver (`APPROVER`)**: audits constraint checks and approves or rejects transfer proposals.
+- **Hospital Pharmacist** (`PHARMACIST`): sees their own facility and requests transfers.
+- **Regional Supply Manager** (`SUPPLY_MANAGER`): sees all facilities and requests transfers.
+- **Authorised Approver** (`APPROVER`): the only role that approves or rejects a proposal.
 
-## 2. Approach & Context-to-Decision Logic
+## 2. Approach and Context-to-Decision Logic
 
-MediFlow runs a deterministic TypeScript engine first and constrains Gemini (`@google/genai`) to explaining computed figures only.
+The engine is pure TypeScript and produces every number. Gemini only explains those numbers, and every number in its answer is checked against the engine facts before it is shown ([AI.md](AI.md)).
 
-| Context Input             | Condition                                            | Deterministic Decision                                                                                              | Implementation                                          |
-| ------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| **Role**                  | `PHARMACIST` / `SUPPLY_MANAGER` / `APPROVER`         | Pharmacist scoped to own facility & requests; Manager views all & requests; only Approver decides (`403` otherwise) | [decisionPolicy.ts](src/lib/engine/decisionPolicy.ts)   |
-| **Time to stockout**      | `<=5d` / `<=10d` / `<=20d` (essential)               | Classifies `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`                                                                      | [stockoutRisk.ts](src/lib/engine/stockoutRisk.ts)       |
-| **Expiry horizon**        | FEFO cumulative demand vs expiry                     | Flags `EXPIRED_DISPOSE`, `TRANSFER_OUT`, `DISCOUNT_OR_RETURN`, `USE_FIRST`, `MONITOR`                               | [expiryRisk.ts](src/lib/engine/expiryRisk.ts)           |
-| **Medicine criticality**  | `isEssential: true` vs `false`                       | Essential medicines enforce `10d` safety stock (vs `5d`) and `+20` transfer priority                                | [surplus.ts](src/lib/engine/surplus.ts)                 |
-| **Transport constraints** | Route availability, cold-chain, capacity, shelf life | Blocks transfers expiring `<5d` post-arrival, exceeding capacity, or dropping donor below safety cover              | [transferMatcher.ts](src/lib/engine/transferMatcher.ts) |
-| **Previous decisions**    | Rejected proposal with unchanged `stateHash`         | Prevents re-proposing rejected `(donor, recipient, medicine)` pair until stock/history changes                      | [decisionPolicy.ts](src/lib/engine/decisionPolicy.ts)   |
+| Context input            | Condition                                                                             | Action the engine takes                                                                                                          | Code                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Role**                 | `PHARMACIST` / `SUPPLY_MANAGER` / `APPROVER` (from the verified session)              | Pharmacist scoped to own facility and may request; manager sees all and may request; only the approver decides (`403` otherwise) | [decisionPolicy.ts](src/lib/engine/decisionPolicy.ts), [snapshotScope.ts](src/lib/services/snapshotScope.ts) |
+| **Time to stockout**     | essential medicine: `<=5d` CRITICAL, `<=10d` HIGH, `<=20d` MEDIUM; standard `3/8/16d` | Sets the risk tier, orders alerts soonest first, draws the 14-day timeline                                                       | [stockoutRisk.ts](src/lib/engine/stockoutRisk.ts), [riskTimeline.ts](src/lib/engine/riskTimeline.ts)         |
+| **Shortage definition**  | tier CRITICAL or HIGH, or stock `<=` reorder point (lead-time demand + safety stock)  | Marks a facility as a transfer recipient and a procurement candidate                                                             | [reorderPoint.ts](src/lib/engine/reorderPoint.ts)                                                            |
+| **Expiry horizon**       | FEFO consumption forecast vs batch expiry                                             | `EXPIRED_DISPOSE`, `TRANSFER_OUT`, `DISCOUNT_OR_RETURN`, `USE_FIRST` or `MONITOR` per batch                                      | [expiryRisk.ts](src/lib/engine/expiryRisk.ts)                                                                |
+| **Medicine criticality** | `isEssential` true or false                                                           | Donor keeps `10d` (essential) or `5d` (standard) of cover; essential transfers score `+20`                                       | [surplus.ts](src/lib/engine/surplus.ts), [constants.ts](src/lib/constants.ts)                                |
+| **Transport**            | route open, cold chain, transit `<=12h`, capacity, shelf life `>=5d` on arrival       | Passes or blocks a candidate; every failed check is shown in the UI                                                              | [transferChecks.ts](src/lib/engine/transferChecks.ts), [transferPair.ts](src/lib/engine/transferPair.ts)     |
+| **Faster or cheaper**    | transfer arrival hours vs supplier lead time, simulated cost                          | Procurement says "transfer first" when the transfer wins                                                                         | [procurementPlanner.ts](src/lib/engine/procurementPlanner.ts)                                                |
+| **Previous decisions**   | rejected pair with an unchanged state hash                                            | The pair is not proposed again until stock or demand changes                                                                     | [decisionPolicy.ts](src/lib/engine/decisionPolicy.ts)                                                        |
 
-## 3. Core Algorithm & Workflow
-
-Everything that produces a number runs in pure TypeScript ([`networkEngine.ts`](src/lib/engine/networkEngine.ts) wires the stages). Gemini only explains the result.
-
-1. **Forecast** ([forecast.ts](src/lib/engine/forecast.ts)): EWMA of daily consumption (`alpha = 0.28`) times a weekday factor learned from history (weight `0.35`, clamped `0.75..1.35`). Demand below a noise floor counts as zero.
-2. **Days of cover and risk** ([stockoutRisk.ts](src/lib/engine/stockoutRisk.ts)): `cover = usable stock / effective daily demand`, ignoring expired batches. Essential medicines are `CRITICAL <= 5d`, `HIGH <= 10d`, `MEDIUM <= 20d`; standard ones use tighter bands (`3 / 8 / 16`).
-3. **FEFO expiry** ([expiryRisk.ts](src/lib/engine/expiryRisk.ts)): batches are consumed earliest-expiry first against forecast demand; units that cannot sell before expiry are "at risk" and get an action (`USE_FIRST`, `TRANSFER_OUT`, `DISCOUNT_OR_RETURN`, `EXPIRED_DISPOSE`, `MONITOR`).
-4. **Donor surplus** ([surplus.ts](src/lib/engine/surplus.ts)): stock above a safety reserve (`10` days essential, `5` standard, plus a `14`-day donor hold) is transferable.
-5. **Transfer matching** ([transferMatcher.ts](src/lib/engine/transferMatcher.ts)): for each `CRITICAL`/`HIGH` recipient, candidate donors must pass four checks: stock available, enough shelf life after arrival, donor keeps safety cover, route is available with capacity and cold chain. Passing candidates are scored on quantity coverage, expiry rescue, donor cover, distance and criticality.
-6. **Procurement** ([procurementPlanner.ts](src/lib/engine/procurementPlanner.ts)): reorder quantity and date from demand, supplier lead time and safety stock; suggests the transfer first when it arrives sooner than the supplier.
-7. **Governance** ([decisionPolicy.ts](src/lib/engine/decisionPolicy.ts), [supplyService.ts](src/lib/services/supplyService.ts)): role checks, a state hash that stops a rejected transfer being re-proposed until stock changes, and an append-only audit entry for every decision.
+## 3. How It Works
 
 ```text
-request -> secureRoute (verify actor) -> supplyService (scope by role)
-        -> engine: forecast -> risk -> FEFO -> surplus -> matcher -> procurement
-        -> proposals (PENDING) -> Approver decides -> stock batches move + audit log
-        -> Explain: engine figures -> one Gemini call (or rule-based text) -> Zod check -> cache
+90-day seeded history + batches
+   -> forecast (EWMA x weekday)  -> days of cover, stockout date, risk tier
+   -> FEFO expiry               -> units at risk, action per batch
+   -> donor surplus             -> transfer matcher (6 checks) -> ranked PENDING proposals + blocked list
+   -> procurement planner       -> reorder qty/date, transfer-first when faster or cheaper
+   -> engine facts -> one Gemini call (or labelled rule-based text) -> Zod + number check
+   -> Authorised Approver approves or rejects -> stock moves, audit log entry
 ```
 
-## 4. How the Solution Works
+Request path: `route (secureRoute: verify actor, Zod) -> service (scope by role) -> engine (pure) -> store (memory or Firestore)`. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-```text
-90-Day Seeded History + Batches -> Forecast (EWMA + Weekday) + FEFO Expiry Engine
-  -> Surplus & Constraint-Checked Transfer Matcher -> Procurement Planner (Transfer-First)
-  -> Gemini explanation (or rule-based fallback) -> Authorised Approver -> Audit Log
-```
+## 4. The Worked Example (Facilities A, B and C)
 
-The server renders the first dashboard from a verified session (or a default demo actor), the client refreshes only after an action, and every mutation goes through the same `secureRoute` -> service -> engine -> store path described in [ARCHITECTURE.md](ARCHITECTURE.md).
+Seeded stock (units): Medicine X `A 5 / B 100 / C 20`, Medicine Y `A 80 / B 10 / C 15`, Medicine Z `A 20 / B 15 / C 120`. Press **Load demo scenario** on the home screen: it resets the demo data, signs in as the Regional Supply Manager and explains the first shortage. The page then shows, from the live engine output:
 
-## 5. End-to-End User Journey
+- Facility A runs out of Medicine X in about 4 days (predicted 2026-12-14).
+- Facility B has 30 units of Medicine X at risk of expiring (lot BAT-B-X1).
+- Proposal B to A: 22 units of X, 24.9 days of shelf life left on arrival, B keeps 63.9 days of cover, 1.5 h transit, pending an authorised approver and never executed automatically.
+- Medicine Y is short at B and C with A as donor; Medicine Z is short at A and B with C as donor.
 
-1. **Open the app.** No login is needed; a signed demo session is issued and the dashboard loads for the default Regional Supply Manager.
-2. **Read the risk heatmap.** Facility A shows Medicine X as `CRITICAL` (about 4 days of cover); the risk bar and table both state the counts in text.
-3. **Check expiry.** The FEFO table shows Facility B's near-expiry Medicine X batch flagged `TRANSFER_OUT`.
-4. **Ask "Why?".** Pick Facility A and Medicine X (or a scenario preset) and press the explain button. One Gemini call returns a validated explanation, labelled `Gemini (model)` or `Rule-based` if no key or all models fail; repeating the request is a labelled cache hit.
-5. **Request a transfer.** As the Hospital Pharmacist (or Manager) request Facility B -> Facility A. The four constraint checks are shown as pass/fail text. A rejected pair cannot be re-proposed until stock changes.
-6. **Approve or reject.** Switch to Authorised Approver, add a note, approve. The donor batch is reduced, a new batch appears at the recipient, and `PROPOSAL_APPROVED` is written to the audit log. Pharmacists and Managers get `403` if they try.
-7. **Plan procurement.** The procurement table recommends transfer-first or a supplier order with a date and quantity.
-8. **Switch language or pause motion.** `EN` / `हिन्दी` and the pause-animations button work at any point.
+This is reproduced by [scenario.test.tsx](tests/scenario.test.tsx) (engine output) and by the Playwright test `Load demo scenario reproduces the Facility A, B and C worked example exactly` ([mediflow.spec.ts](tests/e2e/mediflow.spec.ts)). The full seed also holds Facilities D to F and a fourth medicine; the worked-example panel lists only A, B and C.
 
-## 6. Technology Stack
+## 5. Where Each Core Feature Lives
 
-| Layer         | Technology                                                                                                                 |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| App framework | Next.js 16 (App Router, Turbopack, `src/proxy.ts`), React 19, TypeScript 5 (`strict`)                                      |
-| UI            | Tailwind CSS 4, `lucide-react` icons, inline SVG (no chart library)                                                        |
-| Validation    | Zod 4 on every request, session payload and AI output                                                                      |
-| AI            | Gemini via `@google/genai` (structured JSON output, model fallback list)                                                   |
-| Auth and data | Signed `HttpOnly` HMAC sessions, Firebase Auth + Firestore through `firebase-admin` (optional), in-memory store by default |
-| Quality       | ESLint 9 (`--max-warnings 0`), Prettier, knip, `tsc --noEmit`                                                              |
-| Testing       | Vitest 5 + Testing Library + v8 coverage, Playwright + `@axe-core/playwright`, smoke script                                |
-| CI            | GitHub Actions: lint, typecheck, format, exports, coverage, build, E2E, gate, audit                                        |
-| Runtime       | Node.js `>= 22`                                                                                                            |
+Each feature has its own labelled section, linked from the main navigation, with a one-sentence purpose and the problem it solves in real numbers. The full requirement-to-test matrix is in [PROBLEM_ALIGNMENT.md](PROBLEM_ALIGNMENT.md).
 
-## 7. Assumptions Made
+| Feature                          | Nav link       | What you see                                                                                                                                                                 |
+| -------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Predictive Stockout Intelligence | Stockout       | Alerts by days to stockout, 14-day projected-units timeline, risk table with "Why?" buttons                                                                                  |
+| Medicine Expiry Intelligence     | Expiry         | Per-batch units, units used before expiry, units at risk, action badge                                                                                                       |
+| Smart Resource Redistribution    | Redistribution | Ranked proposals with a PASS/FAIL list for six checks, approval notice, rejected candidates with the failing check                                                           |
+| Intelligent Procurement Planning | Procurement    | Consumption trend, stock, demand over lead time, safety stock, reorder point, costs, and a "transfer first" statement                                                        |
+| AI Decision Intelligence         | AI Decision    | Three labelled answers (why a shortage may occur, which facilities are affected, which action reduces risk) plus the expected effect, labelled `AI` or `Rule-based fallback` |
 
-- **Simulated data**: Deterministic Mulberry32 seed across 6 facilities (`FAC-A`..`FAC-F`) and 4 medicines (`MED-X`, `MED-Y`, `MED-Z`, `MED-W`) with 90 days of history; demo scenario seeds Facility A/B/C exact stock (`5/100/20`, `80/10/15`, `20/15/120`).
-- **Forecast method**: EWMA (`alpha = 0.28`) modulated by weekday ratio (`weight = 0.35`, clamped `0.75..1.35`).
-- **Safety-stock rule**: `10` days for essential medicines, `5` days for standard, plus `14` days donor hold horizon.
-- **Transport model**: Point-to-point distance, transit hours, unit capacity, and cold-chain capability flags.
-- **Auth for the demo**: `/api/auth/demo` lets a reviewer pick any role without signing in; it is a demo convenience, not a production auth model (see [SECURITY.md](SECURITY.md#known-limits)).
-- **Scope of advice**: outputs are decision support on simulated data and are not clinical guidance.
-- **Single-instance caches**: the rate limiter and AI cache live in process memory.
+## 6. Assumptions
 
-## 8. Security & Defence Architecture
+- **Simulated data:** Mulberry32-seeded 90-day history for 6 facilities and 4 medicines; the A/B/C stock table above is exact. No physical intervention.
+- **Forecast:** EWMA (`alpha 0.28`) scaled by a learned weekday factor (clamped `0.75..1.35`).
+- **Safety stock:** `10` days for essential medicines, `5` for standard, plus a `14`-day donor hold.
+- **Transport model:** point-to-point distance, transit hours (max `12`), unit capacity and a cold-chain flag; a shipment must fit the route capacity.
+- **Cost model:** `$2.5/km + $15` per transfer and a `$40` purchase-order fee are simulated values used only to compare a transfer with a purchase.
+- **Demo auth:** `/api/auth/demo` lets a reviewer pick a role without signing in. It is a demo convenience, not a production auth model ([SECURITY.md](SECURITY.md)).
 
-| Layer             | Control                                                                                                                                                  | Where                                                                                      |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Identity          | Role and facility come only from a signed `HttpOnly` cookie or a server-verified Firebase ID token; request bodies never set identity                    | [session.ts](src/lib/auth/session.ts)                                                      |
-| Session integrity | HMAC-SHA256 with timing-safe compare, Zod-validated payload, expiry, per-process random key when no 32+ character secret is set                          | [session.ts](src/lib/auth/session.ts)                                                      |
-| Authorisation     | Pharmacist scoped to own facility; only Approver can decide; `403` otherwise                                                                             | [decisionPolicy.ts](src/lib/engine/decisionPolicy.ts)                                      |
-| Input             | Zod on every body and on the proposal id path parameter; streaming body cap (`64 KB`, `413`)                                                             | [schemas.ts](src/lib/schemas.ts), [validation.ts](src/lib/auth/validation.ts)              |
-| AI                | Question sanitised and length-capped, passed as JSON data; output Zod-validated; fallback never cached                                                   | [sanitize.ts](src/lib/security/sanitize.ts), [aiPrompts.ts](src/lib/services/aiPrompts.ts) |
-| Browser           | Per-request nonce CSP with `strict-dynamic`, `frame-ancestors 'none'`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, restrictive `Permissions-Policy` | [proxy.ts](src/proxy.ts), [csp.ts](src/lib/security/csp.ts)                                |
-| Abuse             | Sliding-window rate limits on auth (`20/min`) and AI (`12/min`)                                                                                          | [rateLimit.ts](src/lib/security/rateLimit.ts)                                              |
-| Errors            | Typed codes and generic messages; no `err.message` or stack in responses                                                                                 | [errors.ts](src/lib/errors.ts)                                                             |
-| Data              | Firestore rules deny all client access; writes go through Admin SDK; append-only audit log                                                               | [firestore.rules](firestore.rules)                                                         |
-| Supply chain      | `server-only` in every route, secrets only from env, `npm audit --audit-level=high` in CI                                                                | [.env.example](.env.example)                                                               |
-
-Known limits (open demo endpoint, per-instance limiter and cache) are listed in [SECURITY.md](SECURITY.md#known-limits).
-
-## 9. Accessibility
-
-### Accessibility standard
-
-MediFlow targets **WCAG 2.2 Level AA**. Conformance is checked by automated tooling only (axe with the `wcag2a`, `wcag2aa`, `wcag21aa`, `wcag22aa` tags plus Testing Library assertions); no manual audit or screen-reader test has been performed, and no AAA claim is made. Details: [ACCESSIBILITY.md](ACCESSIBILITY.md).
-
-### Compliance baseline & core principles
-
-- **Perceivable**: status is never colour alone; every risk, expiry and proposal state has an icon and a text label.
-- **Operable**: everything works from the keyboard; interactive targets are at least `44px` tall; motion can be paused.
-- **Understandable**: plain labels, errors in text, and English plus Hindi UI copy.
-- **Robust**: native elements first, ARIA only where it adds meaning (`aria-pressed`, `aria-live`, `role="status"`, `role="alert"`).
-
-### Semantic HTML & landmark structure
-
-`<html lang="en">`, a skip link to `#main-content` as the first focusable element, one `<header>`, `<nav aria-label="Section navigation">`, one `<main id="main-content">`, a `<footer>`, a single `<h1>` and ordered `<h2>` section headings. The subtree switches to `lang="hi"` when Hindi is selected so screen readers use the right voice. See [layout.tsx](src/app/layout.tsx) and [MediFlowShell.tsx](src/components/mediflow/MediFlowShell.tsx).
-
-### Twin representation rule for data visualisation
-
-Every visual has a text twin. The risk-mix bar is an SVG with `role="img"` and an `aria-label` listing the counts, and the same counts are printed beside it. The heatmap itself is a real `<table>` with a `<caption>`, column and row scopes, and text risk badges, so no information exists only in a graphic. See [RiskHeatmapPanel.tsx](src/components/mediflow/RiskHeatmapPanel.tsx).
-
-### Keyboard navigation & visible focus indicator
-
-All controls are native buttons, links, inputs and selects, so Tab order follows the DOM. A global `:focus-visible` rule draws a `3px` dark outline with a `2px` offset ([globals.css](src/app/globals.css)). The Playwright suite checks that the skip link is the first Tab stop.
-
-### ARIA live regions & dynamic announcements
-
-AI explanations and loading states render in `role="status"` with `aria-live="polite"` and `aria-atomic`; failures render in `role="alert"`. Language and motion toggles expose their state with `aria-pressed`. See [ExplainConsole.tsx](src/components/mediflow/ExplainConsole.tsx).
-
-### Form accessibility & explicit label associations
-
-Every field has a visible `<label htmlFor>` bound to the control `id` ([FormFields.tsx](src/components/mediflow/FormFields.tsx)); the approval note has a per-proposal accessible name; free-text inputs carry `maxLength` matching the server limits.
-
-### Contrast ratios & multilingual / RTL support
-
-Colour contrast is verified by axe on the live page at desktop and `320px` widths and in Hindi, rather than by hand-typed ratios. The interface ships in English and Hindi, both left-to-right, with the correct `lang` per language. **No right-to-left locale (for example Arabic or Urdu) is shipped, and `dir="rtl"` layout is not implemented or tested**; adding one would need a `dir` attribute per locale and a logical-property pass over the CSS.
-
-## 10. Google Services Used & Setup
-
-- **Gemini (`@google/genai`)**: Structured explanation & 503 failover in [aiService.ts](src/lib/services/aiService.ts).
-- **Firebase Auth & Cloud Firestore (`firebase`, `firebase-admin`, [firestore.rules](firestore.rules))**: Server-side `verifyIdToken` in [session.ts](src/lib/auth/session.ts) and Firestore Admin adapter in [firestoreStore.ts](src/lib/data/firestoreStore.ts); runs credential-free by default via [memoryStore.ts](src/lib/data/memoryStore.ts) and no-login demo roles.
+## 7. Setup and Test Commands
 
 ```bash
 npm install
-cp .env.example .env.local   # optional: add GEMINI_API_KEY / Firebase keys
+cp .env.example .env.local   # optional: GEMINI_API_KEY and Firebase keys
 npm run dev                  # http://localhost:3000
-npm run lint && npm run typecheck && npm run test:coverage && npm run test:e2e && npm run score
 ```
 
-### Code Map
-
-| Folder                       | Responsibility                                                        | Entry File                                                     |
-| ---------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `src/app/api/**`             | Authenticated Next.js 16 route handlers                               | [route.ts](src/app/api/dashboard/route.ts)                     |
-| `src/lib/engine/**`          | Pure forecast, stockout, expiry, transfer, procurement & policy logic | [networkEngine.ts](src/lib/engine/networkEngine.ts)            |
-| `src/lib/services/**`        | RBAC orchestration, proposal transactions, Gemini client and prompts  | [supplyService.ts](src/lib/services/supplyService.ts)          |
-| `src/lib/data/**`            | Store abstraction (default in-memory + Firestore Admin)               | [store.ts](src/lib/data/store.ts)                              |
-| `src/lib/auth/**`            | Signed `HttpOnly` demo sessions, `verifyIdToken`, `secureRoute`       | [session.ts](src/lib/auth/session.ts)                          |
-| `src/components/mediflow/**` | Neo-bento accessible UI (`EN`/`हिन्दी`, live regions, inline SVG)      | [MediFlowShell.tsx](src/components/mediflow/MediFlowShell.tsx) |
-
-## 11. Project Directory Structure
-
-```text
-.
-├── README.md  ARCHITECTURE.md  SECURITY.md  TESTING.md  CODE_QUALITY.md
-├── EFFICIENCY.md  ACCESSIBILITY.md  PROBLEM_ALIGNMENT.md  API_DOCS.md  AI.md  SCORECARD.md
-├── LICENSE  test-results.txt  .env.example
-├── firestore.rules  firebase.json  firestore.indexes.json
-├── next.config.ts  eslint.config.mjs  knip.json  vitest.config.mts  playwright.config.ts
-├── .github/workflows/ci.yml          CI: lint, types, format, exports, coverage, build, E2E, gate, audit
-├── scripts/
-│   ├── score-check.mjs               pre-submit gate (npm run score)
-│   └── smoke.mjs                     boots the production build and probes key routes
-├── src/
-│   ├── proxy.ts                      per-request nonce CSP
-│   ├── app/
-│   │   ├── layout.tsx  page.tsx  globals.css
-│   │   └── api/                      auth/{demo,firebase,logout}, dashboard, explain, proposals, proposals/[id]
-│   ├── components/mediflow/          shell, header, hero, heatmap, expiry, proposals, procurement/audit, explain, badges, state hook
-│   └── lib/
-│       ├── auth/                     session.ts (secureRoute, tokens), validation.ts (capped body)
-│       ├── data/                     store.ts, memoryStore.ts, firestoreStore.ts, seedDataset.ts
-│       ├── engine/                   pure logic: forecast, stockoutRisk, expiryRisk, surplus, transferMatcher, procurementPlanner, decisionPolicy, networkEngine, seed data
-│       ├── firebase/                 admin.ts, client.ts
-│       ├── security/                 csp.ts, rateLimit.ts, sanitize.ts
-│       ├── services/                 supplyService, aiService, geminiClient, aiPrompts, snapshotScope, auditEntry
-│       └── constants.ts  schemas.ts  types.ts  errors.ts  logger.ts
-└── tests/                            14 Vitest files + e2e/mediflow.spec.ts (Playwright + axe)
+```bash
+npm run lint && npm run typecheck && npm run format:check && npm run check:exports
+npm run test:coverage        # Vitest: 157 tests in 16 files
+npm run build && npm run test:e2e   # Playwright + axe: 8 tests against next start
+npm run smoke                # boots the production build, probes key routes
+npm run score                # the pre-submit gate (lint, types, build, tests, E2E, static checks)
 ```
 
-## 12. Automated Test Results Scoreboard
+Requires Node.js `>= 22`. Without keys the app runs fully in memory and uses the rule-based explanation.
 
-Verified via `npm run test:coverage` (Vitest 5, 14 files) and `npm run test:e2e` (Playwright). Verbatim output: [test-results.txt](test-results.txt).
+## 8. Code Map
 
-| Test Suite                             | Purpose                                                                              | Tests   | Status                  |
-| -------------------------------------- | ------------------------------------------------------------------------------------ | ------- | ----------------------- |
-| `tests/engine.test.ts`                 | A/B/C scenario, EWMA, risk tiers, donor safety cut-off                               | 5       | ✅ 5 / 5 Passed         |
-| `tests/engineEdgeCases.test.ts`        | Risk-tier boundaries, FEFO, surplus, procurement, policy, seed reproducibility       | 31      | ✅ 31 / 31 Passed       |
-| `tests/transferMatcher.test.ts`        | Each transfer constraint, capacity, FEFO batch choice, ranking                       | 11      | ✅ 11 / 11 Passed       |
-| `tests/decisionPolicy.test.ts`         | Role access, rejected-repeat guard                                                   | 3       | ✅ 3 / 3 Passed         |
-| `tests/schemas.test.ts`                | Zod valid, invalid and edge payloads                                                 | 7       | ✅ 7 / 7 Passed         |
-| `tests/session.test.ts`                | Signed tokens: forgery, tamper, expiry, secret rotation                              | 13      | ✅ 13 / 13 Passed       |
-| `tests/csp.test.ts`                    | Nonce CSP directives                                                                 | 4       | ✅ 4 / 4 Passed         |
-| `tests/sanitize.test.ts`               | Prompt sanitising, rate limiter                                                      | 6       | ✅ 6 / 6 Passed         |
-| `tests/utilities.test.ts`              | Dates, hashing, rounding, typed errors                                               | 5       | ✅ 5 / 5 Passed         |
-| `tests/routes.test.ts`                 | Auth, roles, approval and audit, Gemini fallback and cache                           | 9       | ✅ 9 / 9 Passed         |
-| `tests/routesSecurity.test.ts`         | `413`, `429`, generic `500`, id validation, one AI call per action                   | 14      | ✅ 14 / 14 Passed       |
-| `tests/components.test.tsx`            | Landmarks, live regions, semantic tables                                             | 4       | ✅ 4 / 4 Passed         |
-| `tests/componentsInteraction.test.tsx` | Badges, forms, controls, ARIA state, EN/HI                                           | 18      | ✅ 18 / 18 Passed       |
-| `tests/clientState.test.tsx`           | API client errors, state hook                                                        | 9       | ✅ 9 / 9 Passed         |
-| **Unit total**                         |                                                                                      | **139** | ✅ **139 / 139 Passed** |
-| `tests/e2e/mediflow.spec.ts`           | Real Chromium: axe at desktop, 320px and Hindi, happy path, keyboard, Gemini failure | 5       | ✅ 5 / 5 Passed         |
+| Folder                       | Responsibility                                                         | Entry file                                                     |
+| ---------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `src/app/api/**`             | Route handlers: parse, authorize, call a service, shape the response   | [dashboard/route.ts](src/app/api/dashboard/route.ts)           |
+| `src/lib/engine/**`          | Pure forecast, risk, expiry, transfer, procurement, timeline, policy   | [networkEngine.ts](src/lib/engine/networkEngine.ts)            |
+| `src/lib/services/**`        | Role scoping, proposals, demo loader, AI facts, prompts, Gemini client | [supplyService.ts](src/lib/services/supplyService.ts)          |
+| `src/lib/data/**`            | Store contract with in-memory and Firestore Admin adapters             | [store.ts](src/lib/data/store.ts)                              |
+| `src/lib/auth/**`            | Signed session cookie, Firebase token check, `secureRoute`             | [session.ts](src/lib/auth/session.ts)                          |
+| `src/components/mediflow/**` | Accessible UI: five feature sections, demo panel, state hook           | [MediFlowShell.tsx](src/components/mediflow/MediFlowShell.tsx) |
+| `tests/**`                   | 16 Vitest files and a Playwright + axe spec                            | [mediflow.spec.ts](tests/e2e/mediflow.spec.ts)                 |
 
-Coverage (v8): statements `93.8%`, branches `84.17%`, functions `93.88%`, lines `95.86%`. Other checks (all pass): `npm run lint`, `typecheck`, `format:check`, `check:exports`, `build`, `smoke`, and `npm run score` (`0 failing, 0 warnings`).
+## 9. Technology and Google Services
 
-Not covered: live Gemini and live Firebase calls (mocked), human screen-reader testing. See [TESTING.md](TESTING.md).
+Next.js 16 (App Router, `src/proxy.ts` nonce CSP), React 19, TypeScript 5 `strict`, Tailwind 4, Zod 4, Vitest 5, Playwright, ESLint 9, Prettier, knip.
 
-## 13. Final Evaluation Scorecard
+- **Gemini (`@google/genai`)**: one structured call per action with a model fallback list ([geminiClient.ts](src/lib/services/geminiClient.ts), [aiService.ts](src/lib/services/aiService.ts)).
+- **Firebase Auth and Cloud Firestore (`firebase`, `firebase-admin`)**: server-side `verifyIdToken` ([session.ts](src/lib/auth/session.ts)) and a Firestore Admin adapter ([firestoreStore.ts](src/lib/data/firestoreStore.ts)) with deny-all [firestore.rules](firestore.rules). Both are optional; the default run needs no credentials.
 
-Self-assessment against this repo's own gate, not an external grade. Score is the `npm run score` section result; the last column states the main remaining limit.
+## 10. How Each Criterion Is Met
 
-| Category             | Score | Target Standard                                                                | Primary Evidence                                                           | Main remaining limit                               |
-| -------------------- | ----- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | -------------------------------------------------- |
-| 1. Code Quality      | PASS  | Strict TypeScript, zero lint warnings, functions `<= 25` lines, files `<= 300` | [CODE_QUALITY.md](CODE_QUALITY.md), `tsconfig.json`, `eslint.config.mjs`   | Longest file is 288 of 300 lines                   |
-| 2. Security          | PASS  | Verified identity, Zod everywhere, nonce CSP, deny-all Firestore               | [SECURITY.md](SECURITY.md), `session.ts`, `proxy.ts`, `firestore.rules`    | Demo endpoint open by design; limiter per instance |
-| 3. Efficiency        | PASS  | One AI call per action, SHA-256 keyed cache, lazy panels, inline SVG           | [EFFICIENCY.md](EFFICIENCY.md), `aiService.ts`, about 720 KiB client JS    | Cache per instance without Firestore               |
-| 4. Testing           | PASS  | 139 unit + 5 E2E, coverage thresholds enforced                                 | [TESTING.md](TESTING.md), `tests/`, `npm run test:coverage`                | Live Gemini and Firebase not exercised             |
-| 5. Accessibility     | PASS  | WCAG 2.2 AA via axe, zero violations                                           | [ACCESSIBILITY.md](ACCESSIBILITY.md), semantic tags, text twins            | No manual screen-reader audit; no RTL locale       |
-| 6. Problem Alignment | PASS  | Requirement to file to test traceability                                       | [PROBLEM_ALIGNMENT.md](PROBLEM_ALIGNMENT.md), [SCORECARD.md](SCORECARD.md) | Simulated data only                                |
+| Dimension         | Evidence                                     | Headline number                                                                                                |
+| ----------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Code Quality      | [CODE_QUALITY.md](CODE_QUALITY.md)           | 88 source files, longest 237 lines, longest function 25, max complexity 10, 0 `any`, 0 clones, 0 lint warnings |
+| Security          | [SECURITY.md](SECURITY.md)                   | Signed sessions, Zod on every input and AI output, nonce CSP, deny-all rules, rate limits                      |
+| Efficiency        | [EFFICIENCY.md](EFFICIENCY.md)               | 1 AI call per action, SHA-256 keyed cache, lazy panels, inline SVG                                             |
+| Testing           | [TESTING.md](TESTING.md)                     | 157 unit tests (94.51% lines), 8 E2E tests, smoke, CI                                                          |
+| Accessibility     | [ACCESSIBILITY.md](ACCESSIBILITY.md)         | WCAG 2.2 AA via axe: 0 violations at desktop, 320 px and Hindi                                                 |
+| Problem Alignment | [PROBLEM_ALIGNMENT.md](PROBLEM_ALIGNMENT.md) | Every requirement quoted and mapped to a UI location, files and a test                                         |
 
-## 14. How Each Criterion Is Met
+Per-criterion files and commands: [SCORECARD.md](SCORECARD.md). Real command output: [test-results.txt](test-results.txt).
 
-| Dimension         | Evidence Document                            | Key Metric / Enforcement                                                     |
-| ----------------- | -------------------------------------------- | ---------------------------------------------------------------------------- |
-| Code Quality      | [CODE_QUALITY.md](CODE_QUALITY.md)           | `strict: true`, zero `any`, `--max-warnings 0`, `knip` clean                 |
-| Security          | [SECURITY.md](SECURITY.md)                   | `server-only`, signed sessions, Zod everywhere, nonce CSP, deny-all rules    |
-| Efficiency        | [EFFICIENCY.md](EFFICIENCY.md)               | 1 AI call/action, SHA-256 keyed cache, `next/dynamic`, inline SVG            |
-| Testing           | [TESTING.md](TESTING.md)                     | 139 Vitest tests (93.8% statements) + 5 Playwright/axe tests + smoke + CI    |
-| Accessibility     | [ACCESSIBILITY.md](ACCESSIBILITY.md)         | WCAG 2.2 AA (`axe` 0 violations), skip link, `aria-live`, `EN`/`हिन्दी`       |
-| Problem Alignment | [PROBLEM_ALIGNMENT.md](PROBLEM_ALIGNMENT.md) | 100% requirement-to-file-to-test traceability + [SCORECARD.md](SCORECARD.md) |
+## 11. Honest Limits
 
-## 15. License
+- Gemini is mocked in the automated suite. The E2E run disables the key, so it exercises the rule-based path. A manual run with a real key returned a Gemini answer that passed the number check.
+- Firebase sign-in and Firestore are not exercised by tests (token check mocked, memory store used).
+- Accessibility is machine-checked (axe, Testing Library); no human screen-reader audit was done. Both shipped languages (`en`, `hi`) are left-to-right; there is no RTL locale.
+- The rate limiter and AI cache are per process.
 
-Released under the [MIT License](LICENSE).
+## 12. License
+
+[MIT](LICENSE)

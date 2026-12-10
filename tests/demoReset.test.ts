@@ -51,6 +51,11 @@ describe('POST /api/demo/reset', () => {
     expect(response.status).toBe(401)
   })
 
+  it('rejects a body that carries unexpected fields', async () => {
+    const response = await postDemoReset(requestAs(MANAGER, RESET_URL, { role: 'APPROVER' }))
+    expect(response.status).toBe(400)
+  })
+
   it('refuses a verified real account because only demo sessions may reset data', async () => {
     const realAccount: VerifiedActor = { ...MANAGER, authSource: 'firebase' }
     const response = await postDemoReset(requestAs(realAccount, RESET_URL, {}))

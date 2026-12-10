@@ -10,7 +10,7 @@ A hospital pharmacy runs out of an essential medicine while a nearby facility ho
 
 ## Contents
 
-[Vertical](#1-chosen-vertical) · [Approach and logic](#2-approach-and-context-to-decision-logic) · [How it works](#3-how-it-works) · [Worked example](#4-the-worked-example-facilities-a-b-and-c) · [Five core features](#5-where-each-core-feature-lives) · [Assumptions](#6-assumptions) · [Setup and tests](#7-setup-and-test-commands) · [Code map](#8-code-map) · [Stack and Google services](#9-technology-and-google-services) · [Criteria](#10-how-each-criterion-is-met) · [Limits](#11-honest-limits) · [License](#12-license)
+[Vertical](#1-chosen-vertical) · [Approach and logic](#2-approach-and-context-to-decision-logic) · [How it works](#3-how-it-works) · [Worked example](#4-the-worked-example-facilities-a-b-and-c) · [Five core features](#5-where-each-core-feature-lives) · [Assumptions](#6-assumptions) · [Setup and tests](#7-setup-and-test-commands) · [Code map](#8-code-map) · [Stack and Google services](#9-technology-and-google-services) · [Criteria](#10-how-each-criterion-is-met) · [Test results](#11-test-results) · [Limits](#12-honest-limits) · [License](#13-license)
 
 ## 1. Chosen Vertical
 
@@ -130,13 +130,51 @@ Next.js 16 (App Router, `src/proxy.ts` nonce CSP), React 19, TypeScript 5 `stric
 
 Per-criterion files and commands: [SCORECARD.md](SCORECARD.md). Real command output: [test-results.txt](test-results.txt).
 
-## 11. Honest Limits
+## 11. Test Results
+
+Counts come from Vitest's own report (`npx vitest run --reporter=json`), Vitest 5.1.2 and Playwright 1.65.2. The full command output is in [test-results.txt](test-results.txt); what each suite checks in detail is in [TESTING.md](TESTING.md).
+
+| Area                        | Test file                                                              | What it checks                                                                                                             | Tests   | Result                  |
+| --------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------- |
+| Engine and scenario         | [engineEdgeCases.test.ts](tests/engineEdgeCases.test.ts)               | Every risk-tier boundary, EWMA recency, FEFO order and actions, safety reserve, seed reproducibility                       | 31      | ✅ 31 / 31 passed       |
+| Engine and scenario         | [engine.test.ts](tests/engine.test.ts)                                 | A/B/C forecast, expiry and surplus from the real engine                                                                    | 5       | ✅ 5 / 5 passed         |
+| Engine and scenario         | [transferMatcher.test.ts](tests/transferMatcher.test.ts)               | All six transfer checks, each with a rejected candidate; ranking and FEFO batch choice                                     | 12      | ✅ 12 / 12 passed       |
+| Engine and scenario         | [forwardRisk.test.ts](tests/forwardRisk.test.ts)                       | 14-day timeline, reorder point, demand-trend band, AI number check                                                         | 9       | ✅ 9 / 9 passed         |
+| Engine and scenario         | [scenario.test.tsx](tests/scenario.test.tsx)                           | Exact A/B/C table and findings, five feature intros (EN and HI), procurement inputs                                        | 12      | ✅ 12 / 12 passed       |
+| Engine and scenario         | [decisionPolicy.test.ts](tests/decisionPolicy.test.ts)                 | Role access and the rejected-repeat guard                                                                                  | 3       | ✅ 3 / 3 passed         |
+| Features added in attempt 2 | [networkGrid.test.tsx](tests/networkGrid.test.tsx)                     | Network grid: seeded A/B/C units, every facility, icon and text risk, soonest lot                                          | 4       | ✅ 4 / 4 passed         |
+| Features added in attempt 2 | [expiryWastage.test.tsx](tests/expiryWastage.test.tsx)                 | Avoidable wastage; B to A prevents 22 of 30 units; no double counting; card wording                                        | 9       | ✅ 9 / 9 passed         |
+| Features added in attempt 2 | [forecastEvidence.test.tsx](tests/forecastEvidence.test.tsx)           | 30-day consumption chart and the 5 ÷ 1.2 = 4.2 days arithmetic                                                             | 3       | ✅ 3 / 3 passed         |
+| Features added in attempt 2 | [approvalWorkflow.test.ts](tests/approvalWorkflow.test.ts)             | PROPOSED, APPROVED, REJECTED; pharmacist approve is 403; rejection reason required                                         | 5       | ✅ 5 / 5 passed         |
+| API routes and security     | [routesSecurity.test.ts](tests/routesSecurity.test.ts)                 | 400/401/403/404/409/413/429 paths, generic 500, invalid or invented AI output                                              | 16      | ✅ 16 / 16 passed       |
+| API routes and security     | [routes.test.ts](tests/routes.test.ts)                                 | Auth, role boundaries, approval moves stock, Firebase login and logout                                                     | 7       | ✅ 7 / 7 passed         |
+| API routes and security     | [routesAi.test.ts](tests/routesAi.test.ts)                             | Rule-based fallback, Gemini model failover and hash-keyed cache                                                            | 2       | ✅ 2 / 2 passed         |
+| API routes and security     | [bearerAuth.test.ts](tests/bearerAuth.test.ts)                         | Bearer-token sign-in, oversized body, store selection, cache expiry                                                        | 6       | ✅ 6 / 6 passed         |
+| API routes and security     | [demoReset.test.ts](tests/demoReset.test.ts)                           | Demo reset: demo sessions only, seed restored, audit entry, rate limit                                                     | 5       | ✅ 5 / 5 passed         |
+| API routes and security     | [session.test.ts](tests/session.test.ts)                               | Signed session tokens: tampering, expiry, secret rules                                                                     | 13      | ✅ 13 / 13 passed       |
+| API routes and security     | [csp.test.ts](tests/csp.test.ts)                                       | Nonce CSP, framing and plugin blocks                                                                                       | 4       | ✅ 4 / 4 passed         |
+| API routes and security     | [sanitize.test.ts](tests/sanitize.test.ts)                             | Prompt and note sanitising, rate limiter                                                                                   | 6       | ✅ 6 / 6 passed         |
+| API routes and security     | [schemas.test.ts](tests/schemas.test.ts)                               | Zod schemas: valid, invalid and edge payloads                                                                              | 8       | ✅ 8 / 8 passed         |
+| Data, AI and utilities      | [firestoreStore.test.ts](tests/firestoreStore.test.ts)                 | Firestore adapter: seed, version upgrade, reset after approval, batching, AI cache                                         | 8       | ✅ 8 / 8 passed         |
+| Data, AI and utilities      | [aiPrompts.test.ts](tests/aiPrompts.test.ts)                           | Rule-based answer for every branch; prompt carries only engine facts                                                       | 6       | ✅ 6 / 6 passed         |
+| Data, AI and utilities      | [utilities.test.ts](tests/utilities.test.ts)                           | Date maths, hashing, rounding, typed errors                                                                                | 5       | ✅ 5 / 5 passed         |
+| UI and accessibility        | [components.test.tsx](tests/components.test.tsx)                       | Landmarks, aria-live regions, labelled controls                                                                            | 5       | ✅ 5 / 5 passed         |
+| UI and accessibility        | [componentsInteraction.test.tsx](tests/componentsInteraction.test.tsx) | Icon-plus-text badges, language and motion toggles, tables                                                                 | 10      | ✅ 10 / 10 passed       |
+| UI and accessibility        | [panelsInteraction.test.tsx](tests/panelsInteraction.test.tsx)         | Decision bar (reason before Reject), request form, explain console                                                         | 9       | ✅ 9 / 9 passed         |
+| UI and accessibility        | [clientState.test.tsx](tests/clientState.test.tsx)                     | API client errors and the state hook                                                                                       | 10      | ✅ 10 / 10 passed       |
+| UI and accessibility        | [languageOfParts.test.tsx](tests/languageOfParts.test.tsx)             | English-only parts marked lang="en" in the Hindi view                                                                      | 3       | ✅ 3 / 3 passed         |
+| **Unit and API total**      | 27 files                                                               | `npm run test:coverage` (statements 95.16%, branches 89.98%, lines 96.28%)                                                 | **216** | ✅ **216 / 216 passed** |
+| **End-to-end**              | [mediflow.spec.ts](tests/e2e/mediflow.spec.ts)                         | Playwright against the production build: A/B/C demo, grid, charts, approvals, axe WCAG 2.2 AA at desktop, 320 px and Hindi | **10**  | ✅ **10 / 10 passed**   |
+
+Also run on every push by [CI](.github/workflows/ci.yml): lint (0 warnings), typecheck, Prettier, knip, production build and `npm audit` (0 vulnerabilities).
+
+## 12. Honest Limits
 
 - Gemini is mocked in the automated suite. The E2E run disables the key, so it exercises the rule-based path. A manual run with a real key returned a Gemini answer that passed the number check.
 - Real Google sign-in and a real Firestore database are not exercised by tests: the token check is mocked and the Firestore adapter runs against an in-memory fake of the Admin API.
 - Accessibility is machine-checked (axe, Testing Library); no human screen-reader audit was done. Both shipped languages (`en`, `hi`) are left-to-right; there is no RTL locale.
 - The rate limiter and AI cache are per process.
 
-## 12. License
+## 13. License
 
 [MIT](LICENSE)

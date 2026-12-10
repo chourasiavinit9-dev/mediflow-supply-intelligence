@@ -3,7 +3,7 @@ import 'server-only'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
-import { API_ERRORS, DEMO_ACTORS, SECURITY_LIMITS } from '../constants'
+import { API_ERRORS, BEARER_PREFIX, DEMO_ACTORS, SECURITY_LIMITS } from '../constants'
 import { AppError, payloadTooLargeError, unauthorizedError } from '../errors'
 import { getAdminAuth } from '../firebase/admin'
 import { logger } from '../logger'
@@ -100,8 +100,8 @@ async function readCookieFallback(): Promise<string | undefined> {
 
 async function resolveActorFromRequest(req: NextRequest): Promise<VerifiedActor | null> {
   const authHeader = req.headers.get('authorization')
-  if (authHeader?.startsWith('Bearer ')) {
-    const token = authHeader.slice(7).trim()
+  if (authHeader?.startsWith(BEARER_PREFIX)) {
+    const token = authHeader.slice(BEARER_PREFIX.length).trim()
     if (token) return verifyFirebaseBearerToken(token)
   }
   const cookieVal =

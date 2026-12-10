@@ -2,10 +2,49 @@
 export const SIMULATION_REFERENCE_DATE = '2026-12-10'
 export const HISTORY_DAYS = 90
 
+export const HOURS_PER_DAY = 24
+export const BEARER_PREFIX = 'Bearer '
+
+/** Essential medicines use these cover-day cut-offs; standard ones tighten each by the offset. */
 export const RISK_THRESHOLDS = {
   CRITICAL_COVER_DAYS: 5,
   HIGH_COVER_DAYS: 10,
   MEDIUM_COVER_DAYS: 20,
+  STANDARD_CRITICAL_OFFSET_DAYS: 2,
+  STANDARD_HIGH_OFFSET_DAYS: 2,
+  STANDARD_MEDIUM_OFFSET_DAYS: 4,
+} as const
+
+export const HTTP_STATUS = {
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  PAYLOAD_TOO_LARGE: 413,
+} as const
+
+/** Field-length ceilings shared by every Zod request and session schema. */
+export const INPUT_LIMITS = {
+  ACTOR_UID_MAX: 128,
+  ACTOR_EMAIL_MIN: 3,
+  ACTOR_EMAIL_MAX: 254,
+  ACTOR_NAME_MAX: 200,
+  ID_TOKEN_MIN: 20,
+  ID_TOKEN_MAX: 4096,
+  PROPOSAL_QUANTITY_MAX: 500,
+  DECISION_NOTE_MIN: 3,
+  AI_SUMMARY_MIN: 10,
+  AI_SUMMARY_MAX: 500,
+  AI_WHY_MAX: 600,
+  AI_FACILITY_NAME_MIN: 2,
+  AI_FACILITY_NAME_MAX: 160,
+  AI_FACILITY_LIST_MAX: 8,
+  AI_ACTION_MIN: 5,
+  AI_ACTION_MAX: 260,
+  AI_ACTION_LIST_MAX: 6,
+  PROPOSAL_ID_SUFFIX_MIN: 3,
+  PROPOSAL_ID_SUFFIX_MAX: 8,
+  PROPOSAL_ID_SUFFIX_LENGTH: 6,
 } as const
 
 export const FORECAST_CONFIG = {

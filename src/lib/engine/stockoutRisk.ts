@@ -9,11 +9,13 @@ export function classifyStockoutRisk(daysOfCover: number | null, isEssential: bo
   if (daysOfCover === null) return 'LOW'
   const crit = isEssential
     ? RISK_THRESHOLDS.CRITICAL_COVER_DAYS
-    : RISK_THRESHOLDS.CRITICAL_COVER_DAYS - 2
-  const high = isEssential ? RISK_THRESHOLDS.HIGH_COVER_DAYS : RISK_THRESHOLDS.HIGH_COVER_DAYS - 2
+    : RISK_THRESHOLDS.CRITICAL_COVER_DAYS - RISK_THRESHOLDS.STANDARD_CRITICAL_OFFSET_DAYS
+  const high = isEssential
+    ? RISK_THRESHOLDS.HIGH_COVER_DAYS
+    : RISK_THRESHOLDS.HIGH_COVER_DAYS - RISK_THRESHOLDS.STANDARD_HIGH_OFFSET_DAYS
   const med = isEssential
     ? RISK_THRESHOLDS.MEDIUM_COVER_DAYS
-    : RISK_THRESHOLDS.MEDIUM_COVER_DAYS - 4
+    : RISK_THRESHOLDS.MEDIUM_COVER_DAYS - RISK_THRESHOLDS.STANDARD_MEDIUM_OFFSET_DAYS
   if (daysOfCover <= crit) return 'CRITICAL'
   if (daysOfCover <= high) return 'HIGH'
   if (daysOfCover <= med) return 'MEDIUM'

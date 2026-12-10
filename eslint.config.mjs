@@ -33,7 +33,21 @@ const eslintConfig = [
       'max-params': ['error', 4],
       'no-console': ['error', { allow: ['info', 'warn', 'error'] }],
       'no-duplicate-imports': 'error',
+      'no-magic-numbers': [
+        'error',
+        {
+          ignore: [0, 1, -1, 2, 100],
+          ignoreArrayIndexes: true,
+          ignoreDefaultValues: true,
+          enforceConst: true,
+        },
+      ],
     },
+  },
+  {
+    // Seed fixtures are data tables, not logic: their literals are the data.
+    files: ['src/lib/engine/seedBatches.ts', 'src/lib/engine/seedCatalog.ts'],
+    rules: { 'no-magic-numbers': 'off' },
   },
   {
     files: [

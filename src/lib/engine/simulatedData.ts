@@ -10,6 +10,11 @@ const SUNDAY = 0
 const MONDAY = 1
 const FRIDAY = 5
 const UINT32_RANGE = 4_294_967_296
+const MULBERRY_INCREMENT = 0x6d2b79f5
+const MIX_SHIFT_A = 15
+const MIX_SHIFT_B = 7
+const MIX_OR_MASK = 61
+const MIX_SHIFT_C = 14
 
 function weekdayBoost(weekday: number): number {
   if (weekday === MONDAY || weekday === FRIDAY) return SIMULATION_CONFIG.PEAK_WEEKDAY_BOOST
@@ -20,10 +25,10 @@ function weekdayBoost(weekday: number): number {
 function createSeededRng(seed: number): () => number {
   let state = seed >>> 0
   return () => {
-    state += 0x6d2b79f5
-    let next = Math.imul(state ^ (state >>> 15), state | 1)
-    next ^= next + Math.imul(next ^ (next >>> 7), next | 61)
-    return ((next ^ (next >>> 14)) >>> 0) / UINT32_RANGE
+    state += MULBERRY_INCREMENT
+    let next = Math.imul(state ^ (state >>> MIX_SHIFT_A), state | 1)
+    next ^= next + Math.imul(next ^ (next >>> MIX_SHIFT_B), next | MIX_OR_MASK)
+    return ((next ^ (next >>> MIX_SHIFT_C)) >>> 0) / UINT32_RANGE
   }
 }
 

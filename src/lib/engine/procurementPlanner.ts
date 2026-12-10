@@ -1,5 +1,5 @@
 // Pure procurement planner calculating reorder quantities, dates, and transfer-first preference.
-import { PROCUREMENT_CONFIG } from '../constants'
+import { HOURS_PER_DAY, PROCUREMENT_CONFIG } from '../constants'
 import type { Medicine, ProcurementPlanItem, StockForecast, TransferProposal } from '../types'
 import { addDaysIso } from './dateUtils'
 import { getSafetyThresholdDays } from './surplus'
@@ -14,7 +14,7 @@ function findFasterTransfer(
       p.recipientFacilityId === facilityId &&
       p.medicineId === medicine.id &&
       p.status !== 'REJECTED' &&
-      p.transitHours / 24 < medicine.supplierLeadTimeDays
+      p.transitHours / HOURS_PER_DAY < medicine.supplierLeadTimeDays
   )
 }
 

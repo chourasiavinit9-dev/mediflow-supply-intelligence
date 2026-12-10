@@ -1,6 +1,6 @@
 // Single source of truth for all MediFlow Zod request and AI output schemas.
 import { z } from 'zod'
-import { SECURITY_LIMITS } from './constants'
+import { INPUT_LIMITS, SECURITY_LIMITS } from './constants'
 
 export const ActorRoleSchema = z.enum(['PHARMACIST', 'SUPPLY_MANAGER', 'APPROVER'])
 
@@ -16,12 +16,16 @@ const MedicineIdSchema = z
 export const ProposalIdSchema = z
   .string()
   .trim()
-  .regex(/^PRP-[A-Z0-9]{3,8}$/)
+  .regex(
+    new RegExp(
+      `^PRP-[A-Z0-9]{${INPUT_LIMITS.PROPOSAL_ID_SUFFIX_MIN},${INPUT_LIMITS.PROPOSAL_ID_SUFFIX_MAX}}$`
+    )
+  )
 
 const VerifiedActorSchema = z.object({
-  uid: z.string().min(1).max(128),
-  email: z.string().min(3).max(254),
-  name: z.string().min(1).max(200),
+  uid: z.string().min(1).max(INPUT_LIMITS.ACTOR_UID_MAX),
+  email: z.string().min(INPUT_LIMITS.ACTOR_EMAIL_MIN).max(INPUT_LIMITS.ACTOR_EMAIL_MAX),
+  name: z.string().min(1).max(INPUT_LIMITS.ACTOR_NAME_MAX),
   role: ActorRoleSchema,
   facilityId: FacilityIdSchema.nullable(),
   authSource: z.enum(['firebase', 'demo']),
@@ -38,7 +42,7 @@ export const DemoSessionRequestSchema = z.object({
 })
 
 export const FirebaseLoginRequestSchema = z.object({
-  idToken: z.string().trim().min(20).max(4096),
+  idToken: z.string().trim().min(INPUT_LIMITS.ID_TOKEN_MIN).max(INPUT_LIMITS.ID_TOKEN_MAX),
 })
 
 export const LogoutRequestSchema = z.object({}).nullable().optional()
@@ -48,7 +52,7 @@ export const ProposalCreateRequestSchema = z
     donorFacilityId: FacilityIdSchema,
     recipientFacilityId: FacilityIdSchema,
     medicineId: MedicineIdSchema,
-    quantity: z.number().int().positive().max(500).optional(),
+    quantity: z.number().int().positive().max(INPUT_LIMITS.PROPOSAL_QUANTITY_MAX).optional(),
     note: z.string().trim().max(SECURITY_LIMITS.MAX_NOTES_CHARS).optional(),
   })
   .refine((val) => val.donorFacilityId !== val.recipientFacilityId, {
@@ -57,7 +61,7 @@ export const ProposalCreateRequestSchema = z
 
 export const ProposalDecisionRequestSchema = z.object({
   decision: z.enum(['APPROVED', 'REJECTED']),
-  note: z.string().trim().min(3).max(SECURITY_LIMITS.MAX_NOTES_CHARS),
+  note: z.string().trim().min(INPUT_LIMITS.DECISION_NOTE_MIN).max(SECURITY_LIMITS.MAX_NOTES_CHARS),
 })
 
 export const AiExplainRequestSchema = z.object({
@@ -67,10 +71,22 @@ export const AiExplainRequestSchema = z.object({
 })
 
 export const AiExplanationOutputSchema = z.object({
-  summary: z.string().trim().min(10).max(500),
-  whyShortage: z.string().trim().min(10).max(600),
-  affectedFacilities: z.array(z.string().trim().min(2).max(160)).min(1).max(8),
-  recommendedActions: z.array(z.string().trim().min(5).max(260)).min(1).max(6),
+  summary: z.string().trim().min(INPUT_LIMITS.AI_SUMMARY_MIN).max(INPUT_LIMITS.AI_SUMMARY_MAX),
+  whyShortage: z.string().trim().min(INPUT_LIMITS.AI_SUMMARY_MIN).max(INPUT_LIMITS.AI_WHY_MAX),
+  affectedFacilities: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(INPUT_LIMITS.AI_FACILITY_NAME_MIN)
+        .max(INPUT_LIMITS.AI_FACILITY_NAME_MAX)
+    )
+    .min(1)
+    .max(INPUT_LIMITS.AI_FACILITY_LIST_MAX),
+  recommendedActions: z
+    .array(z.string().trim().min(INPUT_LIMITS.AI_ACTION_MIN).max(INPUT_LIMITS.AI_ACTION_MAX))
+    .min(1)
+    .max(INPUT_LIMITS.AI_ACTION_LIST_MAX),
 })
 
 export type ProposalCreateRequest = z.infer<typeof ProposalCreateRequestSchema>

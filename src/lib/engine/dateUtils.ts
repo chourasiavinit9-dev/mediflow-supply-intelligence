@@ -1,12 +1,13 @@
 // Deterministic UTC date helpers anchored on ISO YYYY-MM-DD strings.
 const MS_PER_DAY = 86_400_000
+const ISO_DATE_LENGTH = 'YYYY-MM-DD'.length
 
 function parseIsoDate(isoDate: string): Date {
   return new Date(`${isoDate}T00:00:00.000Z`)
 }
 
 function formatIsoDate(date: Date): string {
-  return date.toISOString().slice(0, 10)
+  return date.toISOString().slice(0, ISO_DATE_LENGTH)
 }
 
 export function addDaysIso(isoDate: string, days: number): string {

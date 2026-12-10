@@ -1,7 +1,7 @@
 // Server-only supply intelligence orchestrator uniting RBAC, proposal lifecycle, and audit logs.
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { SIMULATION_REFERENCE_DATE } from '../constants'
+import { INPUT_LIMITS, SIMULATION_REFERENCE_DATE } from '../constants'
 import { getSupplyStore } from '../data/store'
 import {
   canDecideProposal,
@@ -71,7 +71,7 @@ function buildNewProposal(
   input: ProposalCreateRequest
 ): TransferProposal {
   return {
-    id: `PRP-${randomUUID().slice(0, 6).toUpperCase()}`,
+    id: `PRP-${randomUUID().slice(0, INPUT_LIMITS.PROPOSAL_ID_SUFFIX_LENGTH).toUpperCase()}`,
     ...candidate,
     quantity: input.quantity ? Math.min(input.quantity, candidate.quantity) : candidate.quantity,
     status: 'PENDING',

@@ -1,4 +1,4 @@
-// Route handler that reloads the seeded demo scenario for demo sessions; memory store only.
+// Route handler that reloads the seeded demo scenario for demo sessions.
 import 'server-only'
 import { NextResponse, type NextRequest } from 'next/server'
 import { secureRoute } from '@/lib/auth/session'

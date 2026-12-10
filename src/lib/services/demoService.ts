@@ -6,8 +6,8 @@ import type { VerifiedActor } from '../types'
 import { buildAuditEntry } from './auditEntry'
 
 export interface DemoLoadResult {
-  /** True when in-memory data was reset; false when a persistent store was deliberately left alone. */
-  reset: boolean
+  /** Always true: both stores restore the seeded scenario. */
+  reset: true
 }
 
 export async function loadDemoScenario(actor: VerifiedActor): Promise<DemoLoadResult> {
@@ -15,16 +15,14 @@ export async function loadDemoScenario(actor: VerifiedActor): Promise<DemoLoadRe
     throw forbiddenError('The demo scenario can only be loaded from a demo session')
   }
   const store = getSupplyStore()
-  const reset = await store.resetDemoData()
+  await store.resetDemoData()
   await store.appendAuditLog(
     buildAuditEntry({
       actor,
       eventType: 'DEMO_SCENARIO_LOADED',
       targetId: 'seed-dataset',
-      summary: reset
-        ? 'Demo scenario reloaded from the seeded dataset'
-        : 'Demo scenario opened; persistent data left untouched',
+      summary: 'Demo scenario reloaded from the seeded dataset',
     })
   )
-  return { reset }
+  return { reset: true }
 }

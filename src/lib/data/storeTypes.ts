@@ -14,8 +14,8 @@ export interface CachedAiRecord {
 }
 
 export interface SupplyDataStore {
-  /** Restores the seeded scenario; returns false when the store is persistent and left untouched. */
-  resetDemoData(): Promise<boolean>
+  /** Restores the seeded A/B/C stock and proposals; audit entries are never deleted. */
+  resetDemoData(): Promise<void>
   getDataset(): Promise<NetworkDataset>
   saveProposal(proposal: TransferProposal): Promise<void>
   applyProposalDecision(params: {

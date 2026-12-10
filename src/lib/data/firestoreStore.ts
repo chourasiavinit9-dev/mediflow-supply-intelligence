@@ -9,6 +9,7 @@ import type {
   NetworkDataset,
   TransferProposal,
 } from '../types'
+import { DEMO_SEED_VERSION, restoreSeedRecords, writeInitialSeed } from './firestoreSeed'
 import { buildSeededDataset } from './seedDataset'
 import type { SupplyDataStore } from './storeTypes'
 import {
@@ -18,13 +19,13 @@ import {
   StoredProposalSchema,
 } from './storedRecordSchemas'
 
-async function writeSeedBatch(db: Firestore, base: NetworkDataset): Promise<void> {
-  const batch = db.batch()
-  for (const item of base.batches) batch.set(db.collection('batches').doc(item.id), item)
-  for (const prop of base.proposals) batch.set(db.collection('proposals').doc(prop.id), prop)
-  for (const log of base.auditLogs) batch.set(db.collection('audit_logs').doc(log.id), log)
-  batch.set(db.collection('meta').doc('seed'), { seededAt: new Date().toISOString() })
-  await batch.commit()
+/** Newest audit entries returned with the dashboard. */
+const AUDIT_LOG_READ_LIMIT = 100
+
+async function requireFirestore(): Promise<Firestore> {
+  const db = await getAdminFirestore()
+  if (!db) throw new Error('Firestore Admin unavailable')
+  return db
 }
 
 function sortProposals(items: TransferProposal[]): TransferProposal[] {
@@ -33,19 +34,20 @@ function sortProposals(items: TransferProposal[]): TransferProposal[] {
   )
 }
 
+/** Seeds an empty database, replaces records left by an older seed version, then reads the live records. */
 async function ensureSeededFirestore(): Promise<NetworkDataset> {
-  const db = await getAdminFirestore()
-  if (!db) throw new Error('Firestore Admin unavailable')
+  const db = await requireFirestore()
   const metaSnap = await db.collection('meta').doc('seed').get()
   const base = buildSeededDataset()
   if (!metaSnap.exists) {
-    await writeSeedBatch(db, base)
+    await writeInitialSeed(db, base)
     return base
   }
+  if (metaSnap.data()?.version !== DEMO_SEED_VERSION) await restoreSeedRecords(db, base)
   const [batchesSnap, proposalsSnap, logsSnap] = await Promise.all([
     db.collection('batches').get(),
     db.collection('proposals').get(),
-    db.collection('audit_logs').orderBy('timestamp', 'desc').limit(100).get(),
+    db.collection('audit_logs').orderBy('timestamp', 'desc').limit(AUDIT_LOG_READ_LIMIT).get(),
   ])
   return {
     ...base,
@@ -58,9 +60,9 @@ async function ensureSeededFirestore(): Promise<NetworkDataset> {
 }
 
 export const firestoreDataStore: SupplyDataStore = {
-  /** Persistent data is never wiped by a demo button. */
-  async resetDemoData(): Promise<boolean> {
-    return false
+  /** Restores the simulated stock and proposals; the audit log keeps every earlier entry. */
+  async resetDemoData(): Promise<void> {
+    await restoreSeedRecords(await requireFirestore(), buildSeededDataset())
   },
 
   async getDataset(): Promise<NetworkDataset> {
@@ -68,8 +70,7 @@ export const firestoreDataStore: SupplyDataStore = {
   },
 
   async saveProposal(proposal: TransferProposal): Promise<void> {
-    const db = await getAdminFirestore()
-    if (!db) throw new Error('Firestore Admin unavailable')
+    const db = await requireFirestore()
     await db.collection('proposals').doc(proposal.id).set(proposal)
   },
 
@@ -78,8 +79,7 @@ export const firestoreDataStore: SupplyDataStore = {
     newBatch?: BatchRecord
     updatedDonorBatchQty?: number
   }): Promise<void> {
-    const db = await getAdminFirestore()
-    if (!db) throw new Error('Firestore Admin unavailable')
+    const db = await requireFirestore()
     await db.runTransaction(async (tx) => {
       tx.set(db.collection('proposals').doc(params.proposal.id), params.proposal)
       if (typeof params.updatedDonorBatchQty === 'number') {
@@ -92,8 +92,7 @@ export const firestoreDataStore: SupplyDataStore = {
   },
 
   async appendAuditLog(entry: AuditLogEntry): Promise<void> {
-    const db = await getAdminFirestore()
-    if (!db) throw new Error('Firestore Admin unavailable')
+    const db = await requireFirestore()
     await db.collection('audit_logs').doc(entry.id).set(entry)
   },
 

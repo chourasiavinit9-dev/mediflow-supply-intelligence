@@ -40,9 +40,8 @@ export function resetMemoryStore(): void {
 }
 
 export const memoryDataStore: SupplyDataStore = {
-  async resetDemoData(): Promise<boolean> {
+  async resetDemoData(): Promise<void> {
     resetMemoryStore()
-    return true
   },
 
   async getDataset(): Promise<NetworkDataset> {

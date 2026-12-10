@@ -1,0 +1,61 @@
+// Writes and restores the simulated demo records in Firestore, keyed by a seed version.
+import 'server-only'
+import type { DocumentReference, Firestore } from 'firebase-admin/firestore'
+import type { NetworkDataset } from '../types'
+
+/** Bump when the seeded dataset or the proposals it derives change, so stale demo records are replaced on the next read. */
+export const DEMO_SEED_VERSION = 'abc-worked-example-v2'
+
+/** Stock and proposals are restored on reset; the append-only audit log is never deleted. */
+const RESTORED_COLLECTIONS = ['batches', 'proposals'] as const
+/** Firestore allows 500 writes per batch; stay below it. */
+const WRITES_PER_BATCH = 400
+
+interface SeedWrite {
+  ref: DocumentReference
+  /** Document body to set; a missing body deletes the document. */
+  body?: object
+}
+
+async function commitInBatches(db: Firestore, writes: SeedWrite[]): Promise<void> {
+  for (let start = 0; start < writes.length; start += WRITES_PER_BATCH) {
+    const batch = db.batch()
+    for (const write of writes.slice(start, start + WRITES_PER_BATCH)) {
+      if (write.body) batch.set(write.ref, write.body)
+      else batch.delete(write.ref)
+    }
+    await batch.commit()
+  }
+}
+
+async function deletesForRestoredCollections(db: Firestore): Promise<SeedWrite[]> {
+  const snapshots = await Promise.all(RESTORED_COLLECTIONS.map((name) => db.collection(name).get()))
+  return snapshots.flatMap((snapshot) => snapshot.docs.map((doc) => ({ ref: doc.ref })))
+}
+
+function seedWrites(db: Firestore, base: NetworkDataset): SeedWrite[] {
+  return [
+    ...base.batches.map((item) => ({ ref: db.collection('batches').doc(item.id), body: item })),
+    ...base.proposals.map((item) => ({ ref: db.collection('proposals').doc(item.id), body: item })),
+    {
+      ref: db.collection('meta').doc('seed'),
+      body: { version: DEMO_SEED_VERSION, seededAt: new Date().toISOString() },
+    },
+  ]
+}
+
+/** Replaces every stock batch and transfer proposal with the seeded A/B/C records; audit entries are kept. */
+export async function restoreSeedRecords(db: Firestore, base: NetworkDataset): Promise<void> {
+  const deletes = await deletesForRestoredCollections(db)
+  await commitInBatches(db, deletes)
+  await commitInBatches(db, seedWrites(db, base))
+}
+
+/** First run: writes the seeded records plus the seeded audit history. */
+export async function writeInitialSeed(db: Firestore, base: NetworkDataset): Promise<void> {
+  const auditWrites = base.auditLogs.map((log) => ({
+    ref: db.collection('audit_logs').doc(log.id),
+    body: log,
+  }))
+  await commitInBatches(db, [...auditWrites, ...seedWrites(db, base)])
+}

@@ -1,5 +1,5 @@
 // Pure stockout cover calculation and risk tier classification by medicine criticality.
-import { RISK_THRESHOLDS } from '../constants'
+import { FORECAST_CONFIG, RISK_THRESHOLDS } from '../constants'
 import type { BatchRecord, DailyConsumption, Medicine, RiskLevel, StockForecast } from '../types'
 import { addDaysIso, diffDaysIso } from './dateUtils'
 import { estimateDailyDemand } from './forecast'
@@ -29,6 +29,14 @@ export function sumActiveStock(batches: BatchRecord[], referenceDate: string): n
   }, 0)
 }
 
+/** Last 30 recorded days of consumption, oldest first. */
+export function recentDailyUnits(history: DailyConsumption[]): number[] {
+  return [...history]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-FORECAST_CONFIG.EVIDENCE_WINDOW_DAYS)
+    .map((day) => day.units)
+}
+
 export function computeStockForecast(params: {
   facilityId: string
   medicine: Medicine
@@ -51,5 +59,6 @@ export function computeStockForecast(params: {
     daysOfCover,
     predictedStockoutDate,
     riskLevel,
+    recentDailyUnits: recentDailyUnits(params.history),
   }
 }

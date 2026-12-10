@@ -27,7 +27,7 @@ const EXPIRY_STYLE: Record<ExpiryAction, { cls: string; Icon: LucideIcon }> = {
 }
 
 const PROPOSAL_STYLE: Record<ProposalStatus, { cls: string; Icon: LucideIcon }> = {
-  PENDING: { cls: 'bg-amber-900 text-white', Icon: Clock },
+  PROPOSED: { cls: 'bg-amber-900 text-white', Icon: Clock },
   APPROVED: { cls: 'bg-emerald-900 text-white', Icon: CheckCircle2 },
   REJECTED: { cls: 'bg-rose-900 text-white', Icon: XCircle },
 }
@@ -45,8 +45,16 @@ export function RiskBadge({ level }: { level: RiskLevel }) {
   return <StatusBadge {...RISK_STYLE[level]} text={level} />
 }
 
+const EXPIRY_LABEL: Record<ExpiryAction, string> = {
+  EXPIRED_DISPOSE: 'Expired: dispose',
+  TRANSFER_OUT: 'Transfer out',
+  DISCOUNT_OR_RETURN: 'Return or discount',
+  USE_FIRST: 'Use first (FEFO)',
+  MONITOR: 'Monitor',
+}
+
 export function ExpiryActionBadge({ action }: { action: ExpiryAction }) {
-  return <StatusBadge {...EXPIRY_STYLE[action]} text={action.replaceAll('_', ' ')} />
+  return <StatusBadge {...EXPIRY_STYLE[action]} text={EXPIRY_LABEL[action]} />
 }
 
 export function ProposalStatusBadge({ status }: { status: ProposalStatus }) {

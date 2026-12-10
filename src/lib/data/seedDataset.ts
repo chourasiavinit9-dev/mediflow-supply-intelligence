@@ -18,7 +18,7 @@ function buildSeedProposals(
   return candidates.map((candidate, index) => ({
     id: `PRP-${String(index + 1).padStart(PROPOSAL_NUMBER_DIGITS, '0')}`,
     ...candidate,
-    status: 'PENDING',
+    status: 'PROPOSED',
     stateHash: computePairStateHash({
       ...candidate,
       batches: seed.batches,

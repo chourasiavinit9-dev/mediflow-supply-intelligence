@@ -15,7 +15,7 @@ export type RiskLevel = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'
 export type ExpiryAction =
   'EXPIRED_DISPOSE' | 'TRANSFER_OUT' | 'USE_FIRST' | 'DISCOUNT_OR_RETURN' | 'MONITOR'
 
-export type ProposalStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+export type ProposalStatus = 'PROPOSED' | 'APPROVED' | 'REJECTED'
 
 type AuditEventType =
   | 'PROPOSAL_CREATED'
@@ -83,6 +83,8 @@ export interface StockForecast {
   daysOfCover: number | null
   predictedStockoutDate: string | null
   riskLevel: RiskLevel
+  /** Units consumed on each of the last 30 recorded days, oldest first: the evidence behind the forecast. */
+  recentDailyUnits: number[]
 }
 
 export interface BatchExpiryAssessment {

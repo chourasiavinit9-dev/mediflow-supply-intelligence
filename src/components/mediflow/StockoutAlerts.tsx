@@ -1,6 +1,7 @@
 // Alerts ordered by days to stockout so the next shortage is always at the top.
 import type { Facility, Medicine, StockForecast } from '@/lib/types'
 import { RiskBadge } from './badges'
+import { ForecastEvidenceChart } from './ForecastEvidenceChart'
 import { buildNameLookup, nameOf, type NameLookup } from './nameLookup'
 
 const MAX_ALERTS = 6
@@ -22,14 +23,20 @@ function AlertRow({ alert, names }: { alert: StockForecast; names: NameLookup })
   const facility = nameOf(names.facilities, alert.facilityId)
   const medicine = nameOf(names.medicines, alert.medicineId)
   return (
-    <li className="flex flex-wrap items-center gap-2 rounded-2xl bg-gray-50 px-3 py-2 text-xs text-gray-950">
-      <RiskBadge level={alert.riskLevel} />
-      <span className="font-bold">
-        {facility} · {medicine}
-      </span>
-      <span>
-        runs out in {alert.daysOfCover} days ({alert.predictedStockoutDate})
-      </span>
+    <li className="rounded-2xl bg-gray-50 px-3 py-2 text-xs text-gray-950">
+      <div className="flex flex-wrap items-center gap-2">
+        <RiskBadge level={alert.riskLevel} />
+        <span className="font-bold">
+          {facility} · {medicine}
+        </span>
+        <span>
+          runs out in {alert.daysOfCover} days ({alert.predictedStockoutDate})
+        </span>
+      </div>
+      <ForecastEvidenceChart
+        forecast={alert}
+        label={`Consumption over the last ${alert.recentDailyUnits.length} days and forecast for ${medicine} at ${facility}`}
+      />
     </li>
   )
 }

@@ -32,7 +32,8 @@ export const INPUT_LIMITS = {
   ID_TOKEN_MIN: 20,
   ID_TOKEN_MAX: 4096,
   PROPOSAL_QUANTITY_MAX: 500,
-  DECISION_NOTE_MIN: 3,
+  /** A rejection must say why, so the requester can act on it. */
+  REJECTION_REASON_MIN: 5,
   AI_SUMMARY_MIN: 10,
   AI_SUMMARY_MAX: 500,
   AI_WHY_MAX: 600,
@@ -56,6 +57,8 @@ export const FORECAST_CONFIG = {
   WEEKDAY_FACTOR_MAX: 1.35,
   MIN_DAILY_DEMAND: 0.05,
   NO_DEMAND_COVER_DAYS: 999,
+  /** Days of recorded consumption shown as evidence beside each forecast. */
+  EVIDENCE_WINDOW_DAYS: 30,
 } as const
 
 export const SIMULATION_CONFIG = {

@@ -39,7 +39,7 @@ describe('Decision policy and security sanitization', () => {
     expect(canRequestTransfer(APPROVER)).toBe(false)
     expect(canDecideProposal(PHARMACIST)).toBe(false)
     expect(canDecideProposal(APPROVER)).toBe(true)
-    expect(isDecidableProposal('PENDING')).toBe(true)
+    expect(isDecidableProposal('PROPOSED')).toBe(true)
     expect(isDecidableProposal('REJECTED')).toBe(false)
   })
 

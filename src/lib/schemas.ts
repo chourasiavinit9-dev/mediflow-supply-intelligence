@@ -62,10 +62,21 @@ export const ProposalCreateRequestSchema = z
     message: 'Donor and recipient facilities must be different',
   })
 
-export const ProposalDecisionRequestSchema = z.object({
-  decision: z.enum(['APPROVED', 'REJECTED']),
-  note: z.string().trim().min(INPUT_LIMITS.DECISION_NOTE_MIN).max(SECURITY_LIMITS.MAX_NOTES_CHARS),
-})
+/** Approval notes are optional; a rejection must carry a reason of at least a few characters. */
+export const ProposalDecisionRequestSchema = z.discriminatedUnion('decision', [
+  z.object({
+    decision: z.literal('APPROVED'),
+    note: z.string().trim().max(SECURITY_LIMITS.MAX_NOTES_CHARS).default(''),
+  }),
+  z.object({
+    decision: z.literal('REJECTED'),
+    note: z
+      .string()
+      .trim()
+      .min(INPUT_LIMITS.REJECTION_REASON_MIN, 'A rejection needs a reason')
+      .max(SECURITY_LIMITS.MAX_NOTES_CHARS),
+  }),
+])
 
 export const AiExplainRequestSchema = z.object({
   medicineId: MedicineIdSchema,

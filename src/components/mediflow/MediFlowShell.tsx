@@ -1,4 +1,4 @@
-// Client shell orchestrating the hero, scenario demo, five feature sections, and accessible main landmark.
+// Client shell orchestrating the hero, scenario demo, network grid, five feature sections, and main landmark.
 'use client'
 
 import type { DashboardSnapshot } from '@/lib/types'
@@ -15,6 +15,7 @@ import {
 import { HeaderBar } from './HeaderBar'
 import { DemoScenarioPanel } from './DemoScenarioPanel'
 import { HeroSection } from './HeroSection'
+import { NetworkInventoryPanel } from './NetworkInventoryPanel'
 import { useMediFlowState } from './useMediFlowState'
 
 function ErrorBanner({ message }: { message: string }) {
@@ -84,6 +85,11 @@ function DashboardSections({ state }: { state: ShellState }) {
         snapshot={state.snapshot}
         isMutating={state.isMutating}
         onLoad={state.loadDemoScenario}
+      />
+      <NetworkInventoryPanel
+        snapshot={state.snapshot}
+        title={UI_COPY[state.locale].networkTitle}
+        intro={UI_COPY[state.locale].networkIntro}
       />
       <StockoutSection state={state} />
       <ExpirySection state={state} />

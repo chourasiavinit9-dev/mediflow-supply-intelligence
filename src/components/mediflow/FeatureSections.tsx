@@ -63,6 +63,7 @@ export function ExpirySection({ state }: { state: ShellState }) {
       facilities={state.snapshot.facilities}
       medicines={state.snapshot.medicines}
       assessments={state.snapshot.expiryAssessments}
+      proposals={state.snapshot.proposals}
     />
   )
 }

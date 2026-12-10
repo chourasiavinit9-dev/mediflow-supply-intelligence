@@ -4,7 +4,7 @@ import type { DocumentReference, Firestore } from 'firebase-admin/firestore'
 import type { NetworkDataset } from '../types'
 
 /** Bump when the seeded dataset or the proposals it derives change, so stale demo records are replaced on the next read. */
-export const DEMO_SEED_VERSION = 'abc-worked-example-v2'
+export const DEMO_SEED_VERSION = 'abc-worked-example-v3'
 
 /** Stock and proposals are restored on reset; the append-only audit log is never deleted. */
 const RESTORED_COLLECTIONS = ['batches', 'proposals'] as const

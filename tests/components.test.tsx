@@ -30,6 +30,7 @@ function makeSnapshot(role: 'PHARMACIST' | 'SUPPLY_MANAGER' | 'APPROVER'): Dashb
         daysOfCover: 4,
         predictedStockoutDate: '2026-12-14',
         riskLevel: 'CRITICAL',
+        recentDailyUnits: [1, 1.5, 1.25],
       },
     ],
     expiryAssessments: [],

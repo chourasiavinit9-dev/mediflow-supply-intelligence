@@ -65,7 +65,9 @@ test.describe('MediFlow E2E and Accessibility', () => {
       .filter({ hasText: 'Facility B → Facility A' })
       .first()
     await expect(
-      card.getByText('Pending authorised approval. Never executed automatically.')
+      card.getByText(
+        /^Proposed: waiting for an Authorised Approver\. Never executed automatically\./
+      )
     ).toBeVisible()
     await expect(card.getByRole('listitem').filter({ hasText: /^PASS ·/ })).toHaveCount(6)
     await expect(page.getByRole('heading', { name: 'Rejected candidates (blocked)' })).toBeVisible()
@@ -76,9 +78,49 @@ test.describe('MediFlow E2E and Accessibility', () => {
     ).toBeVisible()
   })
 
+  test('shows the network grid, forecast evidence and the wastage a transfer prevents', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    const grid = page.getByRole('table', { name: /Units on hand, days of cover/ })
+    await expect(grid.getByRole('columnheader')).toHaveCount(7)
+    await expect(grid.getByRole('row', { name: /^Medicine X/ })).toContainText('5 units')
+    await expect(
+      page.getByRole('img', { name: /^Consumption over the last 30 days .* Facility A/ }).first()
+    ).toBeVisible()
+    await expect(page.getByText(/= 4\.2 days, so stock runs out on 2026-12-14/)).toBeVisible()
+    await expect(page.getByText(/^Avoidable wastage: \d+ units/)).toBeVisible()
+    const card = page
+      .locator('#proposals article')
+      .filter({ hasText: 'Facility B → Facility A' })
+      .first()
+    await expect(card.getByText(/^Wastage prevented: 22 of the 30 units/)).toBeVisible()
+  })
+
+  test('requires a reason before an Authorised Approver can reject a proposal', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: /Authorised Approver/i }).click()
+    await expect(page.getByText('Authorised Approver mode active')).toBeVisible()
+    const card = page
+      .locator('#proposals article')
+      .filter({ hasNotText: 'Facility B → Facility A' })
+      .filter({ has: page.getByRole('button', { name: 'Reject' }) })
+      .first()
+    const reject = card.getByRole('button', { name: 'Reject' })
+    await expect(reject).toBeDisabled()
+    await card.getByLabel(/^Decision note for/).fill('Donor cold chain unverified')
+    await expect(reject).toBeEnabled()
+    await reject.click()
+    await expect(page.getByText(/Reason: Donor cold chain unverified/).first()).toBeVisible()
+    await expect(page.getByText('PROPOSAL_REJECTED').first()).toBeVisible()
+  })
+
   test('links all five core features from the main navigation', async ({ page }) => {
     await page.goto('/')
     const nav = page.getByRole('navigation', { name: 'Section navigation' })
+    await expect(nav.getByRole('link', { name: 'Network' })).toHaveAttribute('href', '#network')
     for (const [label, id] of [
       ['Stockout', 'stockout'],
       ['Expiry', 'expiry'],

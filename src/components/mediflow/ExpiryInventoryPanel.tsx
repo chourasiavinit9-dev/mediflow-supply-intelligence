@@ -1,12 +1,13 @@
-// Facility inventory filter and FEFO batch expiry risk intelligence panel.
+// FEFO batch expiry panel: units likely unused, the recommended action, and avoidable wastage prevented by transfers.
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import type { BatchExpiryAssessment, Facility, Medicine } from '@/lib/types'
+import type { BatchExpiryAssessment, Facility, Medicine, TransferProposal } from '@/lib/types'
 import { ExpiryActionBadge } from './badges'
 import { LabeledSelect, type SelectOption } from './FormFields'
 import { buildNameLookup, nameOf } from './nameLookup'
 import { DataTable, PanelCard } from './PanelPrimitives'
+import { buildWastageSummary, type WastageSummary } from './wastageSummary'
 
 interface ExpiryInventoryPanelProps {
   title: string
@@ -14,6 +15,7 @@ interface ExpiryInventoryPanelProps {
   facilities: Facility[]
   medicines: Medicine[]
   assessments: BatchExpiryAssessment[]
+  proposals: TransferProposal[]
 }
 
 const EXPIRY_COLS = [
@@ -23,8 +25,9 @@ const EXPIRY_COLS = [
   'Units',
   'Expiry',
   'Used before expiry',
-  'At-risk',
-  'Action',
+  'Likely unused',
+  'Recommended action',
+  'Prevented by proposed transfer',
 ]
 const ALL_FACILITIES = 'ALL'
 const CELL = 'px-3 py-2.5 text-xs'
@@ -35,6 +38,7 @@ interface ExpiryRowProps {
   item: BatchExpiryAssessment
   facilityName: string
   medicineName: string
+  preventedUnits: number
 }
 
 function ExpiryRow(params: ExpiryRowProps) {
@@ -55,6 +59,9 @@ function ExpiryRow(params: ExpiryRowProps) {
       <td className="px-3 py-2.5">
         <ExpiryActionBadge action={item.action} />
       </td>
+      <td className={`${CELL} font-bold text-emerald-900`}>
+        {params.preventedUnits > 0 ? `${params.preventedUnits} units` : 'None proposed'}
+      </td>
     </tr>
   )
 }
@@ -72,14 +79,29 @@ function buildFilterOptions(facilities: Facility[]): SelectOption[] {
   ]
 }
 
-function ExpiryTable(props: ExpiryInventoryPanelProps & { facilityFilter: string }) {
+function WastageBanner({ summary }: { summary: WastageSummary }) {
+  return (
+    <p
+      lang="en"
+      className="mt-4 rounded-2xl bg-amber-100 px-4 py-3 text-sm font-bold text-amber-950"
+    >
+      Avoidable wastage: {summary.avoidableUnits} units (about ${summary.avoidableCostUsd}) across{' '}
+      {summary.atRiskBatches} batches. Proposed transfers would prevent {summary.preventedUnits}{' '}
+      units, leaving {summary.remainingUnits} units at risk.
+    </p>
+  )
+}
+
+function ExpiryTable(
+  props: ExpiryInventoryPanelProps & { facilityFilter: string; summary: WastageSummary }
+) {
   const names = buildNameLookup(props.facilities, props.medicines)
   return (
     <DataTable
       label="Batch expiry table"
       caption="FEFO batch expiry risk and recommended actions"
       columns={EXPIRY_COLS}
-      minWidthClass="min-w-[720px]"
+      minWidthClass="min-w-[880px]"
     >
       {selectVisibleBatches(props.assessments, props.facilityFilter).map((item) => (
         <ExpiryRow
@@ -87,6 +109,7 @@ function ExpiryTable(props: ExpiryInventoryPanelProps & { facilityFilter: string
           item={item}
           facilityName={nameOf(names.facilities, item.facilityId)}
           medicineName={nameOf(names.medicines, item.medicineId)}
+          preventedUnits={props.summary.preventedByBatch.get(item.batchId) ?? 0}
         />
       ))}
     </DataTable>
@@ -114,6 +137,7 @@ function FacilityFilter(params: {
 
 export function ExpiryInventoryPanel(props: ExpiryInventoryPanelProps) {
   const [facilityFilter, setFacilityFilter] = useState(ALL_FACILITIES)
+  const summary = buildWastageSummary(props)
   const filter = (
     <FacilityFilter
       facilities={props.facilities}
@@ -129,7 +153,8 @@ export function ExpiryInventoryPanel(props: ExpiryInventoryPanelProps) {
       spacingClass="mb-6"
       action={filter}
     >
-      <ExpiryTable {...props} facilityFilter={facilityFilter} />
+      <WastageBanner summary={summary} />
+      <ExpiryTable {...props} facilityFilter={facilityFilter} summary={summary} />
     </PanelCard>
   )
 }

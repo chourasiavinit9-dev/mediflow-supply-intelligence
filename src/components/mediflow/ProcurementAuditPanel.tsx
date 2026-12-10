@@ -3,7 +3,14 @@
 
 import type { ReactNode } from 'react'
 import { SECURITY_LIMITS } from '@/lib/constants'
-import type { AuditLogEntry, Facility, Medicine, ProcurementPlanItem } from '@/lib/types'
+import type {
+  AuditLogEntry,
+  Facility,
+  Medicine,
+  ProcurementPlanItem,
+  ProposalStatus,
+} from '@/lib/types'
+import { ProposalStatusBadge } from './badges'
 import { buildNameLookup, nameOf } from './nameLookup'
 import { DataTable, PanelCard } from './PanelPrimitives'
 
@@ -26,7 +33,14 @@ const PROC_COLS = [
   'Strategy',
   'Reason',
 ]
-const AUDIT_COLS = ['Event', 'Verified Actor', 'Role', 'Summary', 'Timestamp']
+const AUDIT_COLS = ['Event', 'Proposal state', 'Verified Actor', 'Role', 'Summary', 'Timestamp']
+
+/** Proposal state each audited event leaves behind; other events change no proposal. */
+const STATE_AFTER_EVENT: Partial<Record<AuditLogEntry['eventType'], ProposalStatus>> = {
+  PROPOSAL_CREATED: 'PROPOSED',
+  PROPOSAL_APPROVED: 'APPROVED',
+  PROPOSAL_REJECTED: 'REJECTED',
+}
 const CELL = 'px-3 py-2.5 text-xs'
 const TIMESTAMP_CHARS = 19
 
@@ -100,12 +114,20 @@ function ProcurementRow(params: ProcurementRowProps) {
   )
 }
 
+function AuditState({ status }: { status: ProposalStatus | undefined }) {
+  if (!status) return <span className="text-gray-700">No proposal change</span>
+  return <ProposalStatusBadge status={status} />
+}
+
 function AuditRow({ log }: { log: AuditLogEntry }) {
   return (
     <tr className="border-t border-gray-100">
       <th scope="row" className={`${CELL} text-left font-bold text-violet-900`}>
         {log.eventType}
       </th>
+      <td className={CELL}>
+        <AuditState status={STATE_AFTER_EVENT[log.eventType]} />
+      </td>
       <td className={`${CELL} font-semibold text-gray-900`}>{log.actorName}</td>
       <td className={`${CELL} text-gray-800`}>{log.actorRole}</td>
       <td className={`${CELL} text-gray-700`}>{log.summary}</td>
@@ -157,7 +179,7 @@ function AuditSection({ title, logs }: { title: string; logs: AuditLogEntry[] })
         label="Audit log table"
         caption="Append-only audit log of verified actor actions"
         columns={AUDIT_COLS}
-        minWidthClass="min-w-[600px]"
+        minWidthClass="min-w-[760px]"
       >
         {logs.slice(0, SECURITY_LIMITS.AUDIT_LOG_TABLE_ROWS).map((log) => (
           <AuditRow key={log.id} log={log} />

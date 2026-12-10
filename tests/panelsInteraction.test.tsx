@@ -20,17 +20,29 @@ describe('ProposalsPanel interactions', () => {
     isMutating: false,
   }
 
-  it('sends the typed approval note with the chosen decision', () => {
+  it('keeps Reject disabled until a reason is typed, then sends it with the decision', () => {
     const onDecide = vi.fn()
     render(
       <ProposalsPanel {...baseProps} actorRole="APPROVER" onDecide={onDecide} onCreate={vi.fn()} />
     )
     const proposalId = baseProps.proposals[0]!.id
-    fireEvent.change(screen.getByLabelText(`Approval note for ${proposalId}`), {
-      target: { value: 'Cold chain verified' },
+    const reject = screen.getAllByRole('button', { name: 'Reject' })[0]!
+    expect(reject).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(`Decision note for ${proposalId}`), {
+      target: { value: 'Cold chain not verified' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
-    expect(onDecide).toHaveBeenCalledWith(proposalId, 'REJECTED', 'Cold chain verified')
+    expect(reject).toBeEnabled()
+    fireEvent.click(reject)
+    expect(onDecide).toHaveBeenCalledWith(proposalId, 'REJECTED', 'Cold chain not verified')
+  })
+
+  it('approves without a note', () => {
+    const onDecide = vi.fn()
+    render(
+      <ProposalsPanel {...baseProps} actorRole="APPROVER" onDecide={onDecide} onCreate={vi.fn()} />
+    )
+    fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[0]!)
+    expect(onDecide).toHaveBeenCalledWith(baseProps.proposals[0]!.id, 'APPROVED', '')
   })
 
   it('disables decisions while a request is in flight and hides them for decided proposals', () => {

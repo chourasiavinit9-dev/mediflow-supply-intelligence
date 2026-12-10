@@ -59,7 +59,7 @@ function buildNewProposal(
     id: `PRP-${randomUUID().slice(0, INPUT_LIMITS.PROPOSAL_ID_SUFFIX_LENGTH).toUpperCase()}`,
     ...candidate,
     quantity: input.quantity ? Math.min(input.quantity, candidate.quantity) : candidate.quantity,
-    status: 'PENDING',
+    status: 'PROPOSED',
     stateHash: pairHash,
     createdBy: actor.name,
     createdAt: new Date().toISOString(),
@@ -74,7 +74,7 @@ function buildProposalCreatedAudit(actor: VerifiedActor, proposal: TransferPropo
     actor,
     eventType: 'PROPOSAL_CREATED',
     targetId: proposal.id,
-    summary: `${proposal.donorFacilityId} -> ${proposal.recipientFacilityId} (${proposal.quantity} units ${proposal.medicineId})`,
+    summary: `PROPOSED: ${proposal.donorFacilityId} -> ${proposal.recipientFacilityId} (${proposal.quantity} units ${proposal.medicineId})`,
   })
 }
 
@@ -132,7 +132,7 @@ function prepareDecisionPayload(
     status: input.decision,
     decidedBy: actor.name,
     decidedAt: new Date().toISOString(),
-    decisionNote: sanitizeNoteInput(input.note),
+    decisionNote: input.note ? sanitizeNoteInput(input.note) : null,
   }
   if (!isApproval || !donorBatch) return { updated }
   return {
@@ -154,6 +154,12 @@ function findDecidableProposal(
   return existing
 }
 
+function decisionAuditSummary(existing: TransferProposal, updated: TransferProposal): string {
+  const route = `${existing.donorFacilityId} -> ${existing.recipientFacilityId} (${existing.quantity} units)`
+  const reason = updated.decisionNote ? ` Reason: ${updated.decisionNote}` : ''
+  return `${updated.status}: ${route}.${reason}`
+}
+
 export async function decideTransferProposal(
   actor: VerifiedActor,
   proposalId: string,
@@ -173,7 +179,7 @@ export async function decideTransferProposal(
       actor,
       eventType: input.decision === 'APPROVED' ? 'PROPOSAL_APPROVED' : 'PROPOSAL_REJECTED',
       targetId: payload.updated.id,
-      summary: `${input.decision}: ${existing.donorFacilityId} -> ${existing.recipientFacilityId} (${existing.quantity} units)`,
+      summary: decisionAuditSummary(existing, payload.updated),
     })
   )
   return payload.updated

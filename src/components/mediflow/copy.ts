@@ -18,6 +18,8 @@ export interface UiCopy {
   scenariosTitle: string
   howItWorksTitle: string
   howSteps: string[]
+  networkTitle: string
+  networkIntro: string
   heatmapTitle: string
   expiryTitle: string
   proposalsTitle: string
@@ -34,6 +36,7 @@ export const UI_COPY: Record<LocaleCode, UiCopy> = {
       'MediFlow forecasts cross-facility medicine shortages from 90-day demand, spots FEFO expiry waste, and ranks constraint-checked transfers for human sign-off.',
     nav: [
       { id: 'overview', label: 'Overview' },
+      { id: 'network', label: 'Network' },
       { id: 'stockout', label: 'Stockout' },
       { id: 'expiry', label: 'Expiry' },
       { id: 'proposals', label: 'Redistribution' },
@@ -53,6 +56,9 @@ export const UI_COPY: Record<LocaleCode, UiCopy> = {
       'Constraint checker validates stock, post-arrival shelf life, donor safety cover, and route.',
       'Authorised Approver signs off before any stock movement; Gemini explains the rationale.',
     ],
+    networkTitle: 'Network Inventory: every facility on one screen',
+    networkIntro:
+      'Units on hand, days of cover, stockout risk and the soonest-expiring batch for every medicine at every facility.',
     heatmapTitle: 'Network Stockout Risk Heatmap',
     expiryTitle: 'Batch FEFO Expiry Intelligence',
     proposalsTitle: 'Smart Redistribution Proposals',
@@ -67,6 +73,7 @@ export const UI_COPY: Record<LocaleCode, UiCopy> = {
       'MediFlow 90-दिन की मांग से दवा की कमी का अनुमान लगाता है, FEFO एक्सपायरी जोखिम पहचानता है और मानव स्वीकृति के लिए सुरक्षित ट्रांसफ़र सुझाता है।',
     nav: [
       { id: 'overview', label: 'सारांश' },
+      { id: 'network', label: 'नेटवर्क' },
       { id: 'stockout', label: 'स्टॉकआउट' },
       { id: 'expiry', label: 'एक्सपायरी' },
       { id: 'proposals', label: 'पुनर्वितरण' },
@@ -86,6 +93,9 @@ export const UI_COPY: Record<LocaleCode, UiCopy> = {
       'नियम इंजन स्टॉक, आगमन के बाद शेल्फ लाइफ, डोनर सुरक्षा और मार्ग जांचता है।',
       'किसी भी ट्रांसफ़र से पहले अधिकृत स्वीकर्ता की मंजूरी आवश्यक है।',
     ],
+    networkTitle: 'नेटवर्क इन्वेंटरी: सभी केंद्र एक स्क्रीन पर',
+    networkIntro:
+      'हर केंद्र पर हर दवा की उपलब्ध इकाइयां, कवर के दिन, स्टॉकआउट जोखिम और सबसे पहले एक्सपायर होने वाला बैच।',
     heatmapTitle: 'नेटवर्क स्टॉकआउट जोखिम हीटमैप',
     expiryTitle: 'बैच FEFO एक्सपायरी इंटेलिजेंस',
     proposalsTitle: 'स्मार्ट संसाधन पुनर्वितरण प्रस्ताव',

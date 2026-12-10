@@ -21,7 +21,7 @@ const CONSTRAINT_CODES: { [Code in ConstraintCode]: Code } = {
 }
 
 const PROPOSAL_STATUSES: { [Status in ProposalStatus]: Status } = {
-  PENDING: 'PENDING',
+  PROPOSED: 'PROPOSED',
   APPROVED: 'APPROVED',
   REJECTED: 'REJECTED',
 }

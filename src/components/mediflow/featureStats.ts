@@ -65,7 +65,7 @@ function summariseExpiry(snapshot: DashboardSnapshot): FeatureStats['expiry'] {
 }
 
 function summariseRedistribution(snapshot: DashboardSnapshot): FeatureStats['redistribution'] {
-  const pending = snapshot.proposals.filter((p) => p.status === 'PENDING')
+  const pending = snapshot.proposals.filter((p) => p.status === 'PROPOSED')
   return {
     pending: pending.length,
     units: pending.reduce((sum, p) => sum + p.quantity, 0),

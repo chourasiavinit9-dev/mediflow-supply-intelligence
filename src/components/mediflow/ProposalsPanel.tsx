@@ -14,6 +14,7 @@ import type {
 import { BlockedTransfers } from './BlockedTransfers'
 import { ProposalCard, type DecideHandler } from './ProposalCard'
 import { TransferRequestForm } from './TransferRequestForm'
+import { buildWastageSummary } from './wastageSummary'
 
 interface ProposalsPanelProps {
   title: string
@@ -33,6 +34,7 @@ function ProposalList(props: ProposalsPanelProps) {
   const facilityNames = new Map(props.facilities.map((f) => [f.id, `Facility ${f.code}`]))
   const medicineNames = new Map(props.medicines.map((m) => [m.id, m.name]))
   const atRiskByBatch = new Map(props.assessments.map((a) => [a.batchId, a.atRiskUnits]))
+  const wastage = buildWastageSummary(props)
   const facilityName = (id: string) => facilityNames.get(id) ?? id
   return (
     <div className="mt-4 grid gap-4">
@@ -43,7 +45,8 @@ function ProposalList(props: ProposalsPanelProps) {
           route={`${facilityName(proposal.donorFacilityId)} → ${facilityName(proposal.recipientFacilityId)}`}
           donorName={facilityName(proposal.donorFacilityId)}
           medicineName={medicineNames.get(proposal.medicineId) ?? proposal.medicineId}
-          rescuedUnits={Math.min(proposal.quantity, atRiskByBatch.get(proposal.batchId) ?? 0)}
+          preventedUnits={wastage.preventedByProposal.get(proposal.id) ?? 0}
+          batchAtRiskUnits={atRiskByBatch.get(proposal.batchId) ?? 0}
           canApprove={props.actorRole === 'APPROVER'}
           isMutating={props.isMutating}
           onDecide={props.onDecide}

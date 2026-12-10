@@ -55,7 +55,7 @@ describe('status badges never rely on colour alone', () => {
         <ProposalStatusBadge status="REJECTED" />
       </>
     )
-    expect(screen.getByText('DISCOUNT OR RETURN')).toBeInTheDocument()
+    expect(screen.getByText('Return or discount')).toBeInTheDocument()
     expect(screen.getByText('REJECTED')).toBeInTheDocument()
   })
 })
@@ -128,6 +128,7 @@ describe('data tables', () => {
         facilities={dataset.facilities}
         medicines={dataset.medicines}
         assessments={engine.expiryAssessments}
+        proposals={dataset.proposals}
       />
     )
     expect(screen.getByRole('table')).toHaveAccessibleName(/FEFO batch expiry/)

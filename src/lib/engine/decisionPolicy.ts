@@ -80,5 +80,5 @@ export function filterRejectedWithoutStateChange(
 }
 
 export function isDecidableProposal(currentStatus: ProposalStatus): boolean {
-  return currentStatus === 'PENDING'
+  return currentStatus === 'PROPOSED'
 }

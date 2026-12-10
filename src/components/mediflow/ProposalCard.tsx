@@ -2,14 +2,15 @@
 'use client'
 
 import { useState } from 'react'
+import { INPUT_LIMITS } from '@/lib/constants'
 import type { TransferProposal } from '@/lib/types'
 import { ProposalStatusBadge } from './badges'
 import { ConstraintChecklist } from './ConstraintChecklist'
 
 export type DecideHandler = (id: string, decision: 'APPROVED' | 'REJECTED', note: string) => void
 
-const DEFAULT_APPROVAL_NOTE = 'Verified safety cover and FEFO shelf life'
-const DECISION_BUTTON_CLASS = 'min-h-[44px] rounded-full px-5 py-2 text-xs font-bold text-white'
+const DECISION_BUTTON_CLASS =
+  'min-h-[44px] rounded-full px-5 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-60'
 
 function DecisionButton(params: {
   label: string
@@ -29,24 +30,36 @@ function DecisionButton(params: {
   )
 }
 
-function ApprovalNoteInput(params: {
+function DecisionNoteHint({ id }: { id: string }) {
+  return (
+    <p id={id} className="text-xs text-gray-700">
+      Optional to approve. A reason of at least {INPUT_LIMITS.REJECTION_REASON_MIN} characters is
+      required to reject.
+    </p>
+  )
+}
+
+function DecisionNoteInput(params: {
   proposalId: string
   note: string
   onChange: (note: string) => void
 }) {
+  const hintId = `note-hint-${params.proposalId}`
   return (
-    <>
-      <label htmlFor={`note-${params.proposalId}`} className="sr-only">
-        Approval note for {params.proposalId}
+    <div className="flex min-w-[220px] flex-1 flex-col gap-1">
+      <label htmlFor={`note-${params.proposalId}`} className="text-xs font-bold text-gray-950">
+        Decision note for {params.proposalId}
       </label>
       <input
         id={`note-${params.proposalId}`}
         type="text"
         value={params.note}
+        aria-describedby={hintId}
         onChange={(event) => params.onChange(event.target.value)}
-        className="min-h-[44px] flex-1 rounded-full border border-gray-300 px-4 text-xs text-gray-950"
+        className="min-h-[44px] rounded-full border border-gray-500 px-4 text-xs text-gray-950"
       />
-    </>
+      <DecisionNoteHint id={hintId} />
+    </div>
   )
 }
 
@@ -60,16 +73,17 @@ function ProposalDecisionBar(params: {
   isMutating: boolean
   onDecide: DecideHandler
 }) {
-  const [note, setNote] = useState(DEFAULT_APPROVAL_NOTE)
+  const [note, setNote] = useState('')
+  const hasReason = note.trim().length >= INPUT_LIMITS.REJECTION_REASON_MIN
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-2">
-      <ApprovalNoteInput proposalId={params.proposalId} note={note} onChange={setNote} />
+    <div className="mt-4 flex flex-wrap items-end gap-2">
+      <DecisionNoteInput proposalId={params.proposalId} note={note} onChange={setNote} />
       {DECISION_OPTIONS.map((option) => (
         <DecisionButton
           key={option.decision}
           label={option.label}
           toneClass={option.toneClass}
-          disabled={params.isMutating}
+          disabled={params.isMutating || (option.decision === 'REJECTED' && !hasReason)}
           onClick={() => params.onDecide(params.proposalId, option.decision, note)}
         />
       ))}
@@ -94,7 +108,14 @@ function ProposalHeading(params: { proposal: TransferProposal; route: string; me
   )
 }
 
-function ProposalFacts(params: { proposal: TransferProposal; donorName: string; rescued: number }) {
+interface ProposalFactsProps {
+  proposal: TransferProposal
+  donorName: string
+  preventedUnits: number
+  batchAtRiskUnits: number
+}
+
+function ProposalFacts(params: ProposalFactsProps) {
   const { proposal } = params
   return (
     <ul className="mt-2 grid gap-1 text-xs font-semibold text-gray-800 sm:grid-cols-2">
@@ -107,7 +128,10 @@ function ProposalFacts(params: { proposal: TransferProposal; donorName: string; 
         {params.donorName} keeps {proposal.donorCoverAfterDays} days of cover
       </li>
       <li>Recipient cover after transfer: {proposal.recipientCoverAfterDays} days</li>
-      <li>Near-expiry units used instead of wasted: {params.rescued}</li>
+      <li>
+        Wastage prevented: {params.preventedUnits} of the {params.batchAtRiskUnits} units likely to
+        expire unused in this batch
+      </li>
     </ul>
   )
 }
@@ -119,13 +143,13 @@ function ApprovalNotice({
   proposal: TransferProposal
   canApprove: boolean
 }) {
-  if (proposal.status !== 'PENDING') return null
+  if (proposal.status !== 'PROPOSED') return null
   const tail = canApprove
     ? 'Your decision is recorded in the audit log.'
     : 'Only an Authorised Approver can decide.'
   return (
     <p className="mt-2 rounded-2xl bg-amber-100 px-3 py-2 text-xs font-bold text-amber-950">
-      Pending authorised approval. Never executed automatically. {tail}
+      Proposed: waiting for an Authorised Approver. Never executed automatically. {tail}
     </p>
   )
 }
@@ -135,7 +159,8 @@ export interface ProposalCardProps {
   route: string
   medicineName: string
   donorName: string
-  rescuedUnits: number
+  preventedUnits: number
+  batchAtRiskUnits: number
   canApprove: boolean
   isMutating: boolean
   onDecide: DecideHandler
@@ -146,17 +171,13 @@ export function ProposalCard(params: ProposalCardProps) {
   return (
     <article lang="en" className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
       <ProposalHeading proposal={proposal} route={params.route} medicine={params.medicineName} />
-      <ProposalFacts
-        proposal={proposal}
-        donorName={params.donorName}
-        rescued={params.rescuedUnits}
-      />
+      <ProposalFacts {...params} />
       <ConstraintChecklist
         checks={proposal.constraints}
         label={`Constraint checks for ${proposal.id}`}
       />
       <ApprovalNotice proposal={proposal} canApprove={params.canApprove} />
-      {proposal.status === 'PENDING' && params.canApprove ? (
+      {proposal.status === 'PROPOSED' && params.canApprove ? (
         <ProposalDecisionBar
           proposalId={proposal.id}
           isMutating={params.isMutating}

@@ -169,6 +169,7 @@ describe('MediFlow deterministic supply engine', () => {
       daysOfCover: 10,
       predictedStockoutDate: addDaysIso(SIMULATION_REFERENCE_DATE, 10),
       riskLevel: 'HIGH' as const,
+      recentDailyUnits: [],
     }
     const surplus = computeSurplus({
       forecast: lowDonorForecast,

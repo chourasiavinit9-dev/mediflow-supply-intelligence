@@ -180,7 +180,7 @@ describe('procurement planning', () => {
     expiryAfterArrivalDays: 40,
     transitHours: 6,
     distanceKm: 20,
-    status: 'PENDING',
+    status: 'PROPOSED',
     stateHash: 'h',
     createdBy: 'test',
     createdAt: '2026-12-10T00:00:00.000Z',
@@ -244,7 +244,7 @@ describe('decision policy', () => {
     const rejected = { ...pair, status: 'REJECTED', stateHash: 'same' } as TransferProposal
     expect(hasRejectedRepeat([rejected], pair, 'same')).toBe(true)
     expect(hasRejectedRepeat([rejected], pair, 'changed')).toBe(false)
-    expect(hasRejectedRepeat([{ ...rejected, status: 'PENDING' }], pair, 'same')).toBe(false)
+    expect(hasRejectedRepeat([{ ...rejected, status: 'PROPOSED' }], pair, 'same')).toBe(false)
     expect(hasRejectedRepeat([rejected], { ...pair, medicineId: 'MED-Y' }, 'same')).toBe(false)
     expect(filterRejectedWithoutStateChange([], [rejected], [], [])).toEqual([])
   })

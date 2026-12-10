@@ -141,7 +141,7 @@ function WhatIsCard(params: { copy: UiCopy; facilityCount: number; medicineCount
 function summarizeOverview(snapshot: DashboardSnapshot) {
   return {
     criticalCount: snapshot.forecasts.filter((f) => f.riskLevel === 'CRITICAL').length,
-    pendingCount: snapshot.proposals.filter((p) => p.status === 'PENDING').length,
+    pendingCount: snapshot.proposals.filter((p) => p.status === 'PROPOSED').length,
   }
 }
 

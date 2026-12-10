@@ -47,6 +47,7 @@ export function buildForecast(overrides: Partial<StockForecast> = {}): StockFore
     daysOfCover: 100,
     predictedStockoutDate: addDaysIso(SIMULATION_REFERENCE_DATE, 100),
     riskLevel: 'LOW',
+    recentDailyUnits: [],
     ...overrides,
   }
 }

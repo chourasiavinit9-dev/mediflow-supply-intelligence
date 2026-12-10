@@ -57,7 +57,7 @@ function describeStockout(snapshot: DashboardSnapshot, ids: Set<string>): string
 }
 
 function leadProposal(snapshot: DashboardSnapshot, ids: Set<string>): TransferProposal | undefined {
-  return snapshot.proposals.find((p) => inScenario(p, ids) && p.status === 'PENDING')
+  return snapshot.proposals.find((p) => inScenario(p, ids) && p.status === 'PROPOSED')
 }
 
 /** Expiry risk of the batch the lead transfer draws from, else the largest at-risk batch in the scenario. */

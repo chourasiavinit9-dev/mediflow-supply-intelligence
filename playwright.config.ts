@@ -24,6 +24,8 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       MEDIFLOW_STORAGE_MODE: 'memory',
+      // Keeps E2E deterministic and free of live calls even when a developer has a key in .env.local.
+      GEMINI_API_KEY: '',
     },
   },
 })

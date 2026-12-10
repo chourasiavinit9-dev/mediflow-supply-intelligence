@@ -225,7 +225,7 @@ function ExplainActionCard(props: ExplainConsoleProps) {
   return (
     <div className="rounded-3xl bg-[#6d28d9] p-6 text-white shadow-sm lg:col-span-7">
       <h2 className="text-2xl font-extrabold">{props.copy.explainTitle}</h2>
-      <div className="text-gray-950">{props.intro}</div>
+      <div className="mt-3 rounded-2xl bg-white p-4 text-gray-950">{props.intro}</div>
       <p className="mt-1 text-sm text-violet-100">{props.copy.explainSubtitle}</p>
       <ExplainFormFields {...props} />
       <button

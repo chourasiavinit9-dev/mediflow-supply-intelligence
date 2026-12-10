@@ -30,7 +30,7 @@ interface ProposalsPanelProps {
 }
 
 function ProposalList(props: ProposalsPanelProps) {
-  const facilityNames = new Map(props.facilities.map((f) => [f.id, f.name]))
+  const facilityNames = new Map(props.facilities.map((f) => [f.id, `Facility ${f.code}`]))
   const medicineNames = new Map(props.medicines.map((m) => [m.id, m.name]))
   const atRiskByBatch = new Map(props.assessments.map((a) => [a.batchId, a.atRiskUnits]))
   const facilityName = (id: string) => facilityNames.get(id) ?? id

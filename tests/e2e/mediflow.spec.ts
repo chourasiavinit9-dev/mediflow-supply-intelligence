@@ -18,6 +18,74 @@ test.describe('MediFlow E2E and Accessibility', () => {
     expect(mobileScan.violations).toEqual([])
   })
 
+  test('Load demo scenario reproduces the Facility A, B and C worked example exactly', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Load demo scenario' }).click()
+
+    const stockTable = page.getByRole('table', { name: /Units on hand per facility/ })
+    const stockOf = (facility: RegExp) =>
+      stockTable.getByRole('row', { name: facility }).getByRole('cell')
+    await expect(stockOf(/Facility A/)).toHaveText(['5', '80', '20'])
+    await expect(stockOf(/Facility B/)).toHaveText(['100', '10', '15'])
+    await expect(stockOf(/Facility C/)).toHaveText(['20', '15', '120'])
+
+    const findings = page.getByRole('list', { name: 'Scenario findings' })
+    await expect(findings).toContainText('Facility A runs out of Medicine X')
+    await expect(findings).toContainText('in about 4 days (predicted 2026-12-14)')
+    await expect(findings).toContainText('Facility B has 30 units of Medicine X')
+    await expect(findings).toContainText('move 22 units of Medicine X')
+    await expect(findings).toContainText('Medicine Y')
+    await expect(findings).toContainText('short at Facility B and Facility C; donor Facility A')
+    await expect(findings).toContainText('short at Facility B and Facility A; donor Facility C')
+
+    const answer = page.getByRole('region', { name: 'Why a shortage may occur' })
+    await expect(answer).toContainText('units/day', { timeout: 20_000 })
+    await expect(page.getByRole('region', { name: 'Which facilities are affected' })).toContainText(
+      'Facility B'
+    )
+    await expect(page.getByRole('region', { name: 'Which action reduces the risk' })).toContainText(
+      '22 units'
+    )
+    await expect(page.getByText(/AI · Gemini|Rule-based fallback/).first()).toBeVisible()
+  })
+
+  test('shows the six-check list, the approval notice and forward-looking risk views', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    const card = page
+      .locator('#proposals article')
+      .filter({ hasText: 'Facility B → Facility A' })
+      .first()
+    await expect(
+      card.getByText('Pending authorised approval. Never executed automatically.')
+    ).toBeVisible()
+    await expect(card.getByRole('listitem').filter({ hasText: /^PASS ·/ })).toHaveCount(6)
+    await expect(page.getByRole('heading', { name: 'Rejected candidates (blocked)' })).toBeVisible()
+    await expect(page.getByRole('list', { name: /Stockout alerts, soonest first/ })).toBeVisible()
+    await expect(page.getByRole('table', { name: /Projected units on hand/ })).toBeVisible()
+    await expect(
+      page.locator('#procurement').getByText('Expected demand over').first()
+    ).toBeVisible()
+  })
+
+  test('links all five core features from the main navigation', async ({ page }) => {
+    await page.goto('/')
+    const nav = page.getByRole('navigation', { name: 'Section navigation' })
+    for (const [label, id] of [
+      ['Stockout', 'stockout'],
+      ['Expiry', 'expiry'],
+      ['Redistribution', 'proposals'],
+      ['Procurement', 'procurement'],
+      ['AI Decision', 'ai'],
+    ] as const) {
+      await expect(nav.getByRole('link', { name: label })).toHaveAttribute('href', `#${id}`)
+      await expect(page.locator(`#${id}`)).toBeAttached()
+    }
+  })
+
   test('executes A/B/C scenario happy path: explains risk and approves B -> A transfer as Approver', async ({
     page,
   }) => {

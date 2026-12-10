@@ -91,7 +91,7 @@ export function buildRuleBasedFallback(
 export function buildGeminiPrompt(facts: ExplanationFacts, question: string): string {
   return JSON.stringify({
     instruction:
-      'Answer the three questions in outputContract using only numbers that appear in facts. Never invent stock numbers.',
+      'Answer the three questions in outputContract in plain sentences for a hospital pharmacist, using only numbers that appear in facts. Never invent stock numbers and never repeat field names such as recipientCoverAfterDays.',
     facts,
     outputContract: OUTPUT_CONTRACT,
     ask: question || DEFAULT_QUESTION,

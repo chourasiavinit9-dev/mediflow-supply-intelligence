@@ -34,7 +34,7 @@ const PROPOSAL_STYLE: Record<ProposalStatus, { cls: string; Icon: LucideIcon }> 
 
 function StatusBadge(params: { cls: string; Icon: LucideIcon; text: string }) {
   return (
-    <span className={`${BADGE_BASE} ${params.cls}`}>
+    <span lang="en" className={`${BADGE_BASE} ${params.cls}`}>
       <params.Icon className="h-3.5 w-3.5" aria-hidden="true" />
       <span>{params.text}</span>
     </span>

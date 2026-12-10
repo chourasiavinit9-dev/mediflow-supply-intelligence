@@ -79,6 +79,7 @@ export function DemoScenarioPanel(props: DemoScenarioPanelProps) {
   return (
     <PanelCard
       id="scenario"
+      lang="en"
       title="Worked example: Facilities A, B and C"
       spacingClass="mb-6"
       action={<LoadButton isMutating={props.isMutating} onLoad={props.onLoad} />}

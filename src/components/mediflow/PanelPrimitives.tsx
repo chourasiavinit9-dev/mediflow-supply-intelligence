@@ -1,4 +1,4 @@
-// Shared dashboard panel shell and accessible data table (caption, scoped headers, scroll region).
+// Shared dashboard panel shell and accessible data table (caption, scoped headers, scroll region, English lang).
 'use client'
 
 import type { ReactNode } from 'react'
@@ -34,7 +34,7 @@ export function DataTable(params: {
 }) {
   return (
     <ScrollableTable label={params.label}>
-      <table className={`w-full ${params.minWidthClass} border-collapse`}>
+      <table lang="en" className={`w-full ${params.minWidthClass} border-collapse`}>
         <caption className="sr-only">{params.caption}</caption>
         <TableHeaderRow columns={params.columns} />
         <tbody>{params.children}</tbody>
@@ -43,17 +43,22 @@ export function DataTable(params: {
   )
 }
 
-export function PanelCard(params: {
+interface PanelCardProps {
   id: string
   title: string
   spacingClass: string
   action?: ReactNode
   intro?: ReactNode
+  /** Set to "en" when the whole card is English-only, so it is announced correctly inside the Hindi view. */
+  lang?: string
   children: ReactNode
-}) {
+}
+
+export function PanelCard(params: PanelCardProps) {
   return (
     <section
       id={params.id}
+      lang={params.lang}
       aria-label={params.title}
       className={`${params.spacingClass} rounded-3xl bg-white p-6 shadow-sm ring-1 ring-black/5`}
     >

@@ -24,7 +24,7 @@ function ConstraintItem({ check }: { check: ConstraintCheck }) {
 
 export function ConstraintChecklist(params: { checks: ConstraintCheck[]; label: string }) {
   return (
-    <ul aria-label={params.label} className="mt-3 grid gap-2 sm:grid-cols-2">
+    <ul lang="en" aria-label={params.label} className="mt-3 grid gap-2 sm:grid-cols-2">
       {params.checks.map((check) => (
         <ConstraintItem key={check.code} check={check} />
       ))}

@@ -144,7 +144,7 @@ export interface ProposalCardProps {
 export function ProposalCard(params: ProposalCardProps) {
   const { proposal } = params
   return (
-    <article className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
+    <article lang="en" className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
       <ProposalHeading proposal={proposal} route={params.route} medicine={params.medicineName} />
       <ProposalFacts
         proposal={proposal}

@@ -38,7 +38,7 @@ export function StockoutAlerts(props: StockoutAlertsProps) {
   const names = buildNameLookup(props.facilities, props.medicines)
   const alerts = selectAlerts(props.forecasts)
   return (
-    <div className="mt-4">
+    <div lang="en" className="mt-4">
       <h3 className="text-base font-extrabold text-gray-950">Alerts by days to stockout</h3>
       {alerts.length === 0 ? (
         <p className="mt-2 text-xs font-semibold text-gray-700">No stockout is forecast.</p>

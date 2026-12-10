@@ -93,16 +93,32 @@ function ExpiryTable(props: ExpiryInventoryPanelProps & { facilityFilter: string
   )
 }
 
+function FacilityFilter(params: {
+  facilities: ExpiryInventoryPanelProps['facilities']
+  value: string
+  onChange: (facilityId: string) => void
+}) {
+  return (
+    <div lang="en">
+      <LabeledSelect
+        id="expiry-facility-filter"
+        label="Filter facility"
+        value={params.value}
+        options={buildFilterOptions(params.facilities)}
+        onChange={params.onChange}
+        className={FILTER_CLASS}
+      />
+    </div>
+  )
+}
+
 export function ExpiryInventoryPanel(props: ExpiryInventoryPanelProps) {
   const [facilityFilter, setFacilityFilter] = useState(ALL_FACILITIES)
   const filter = (
-    <LabeledSelect
-      id="expiry-facility-filter"
-      label="Filter facility"
+    <FacilityFilter
+      facilities={props.facilities}
       value={facilityFilter}
-      options={buildFilterOptions(props.facilities)}
       onChange={setFacilityFilter}
-      className={FILTER_CLASS}
     />
   )
   return (

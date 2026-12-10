@@ -88,6 +88,7 @@ export function ExplanationOutput(params: {
 }) {
   return (
     <div
+      lang="en"
       role="status"
       aria-live="polite"
       aria-atomic="true"

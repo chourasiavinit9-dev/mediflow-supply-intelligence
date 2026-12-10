@@ -28,7 +28,7 @@ export function BlockedTransfers(props: BlockedTransfersProps) {
   const names = buildNameLookup(props.facilities, props.medicines)
   if (props.blocked.length === 0) return null
   return (
-    <div className="mt-6">
+    <div lang="en" className="mt-6">
       <h3 className="text-base font-extrabold text-gray-950">Rejected candidates (blocked)</h3>
       <p className="mt-1 text-xs font-semibold text-gray-700">
         These transfers were considered and rejected because a constraint failed.

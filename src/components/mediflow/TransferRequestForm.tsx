@@ -61,6 +61,7 @@ export function TransferRequestForm(params: TransferRequestFormProps) {
   const fields = buildRequestFields(form, params.facilities, params.medicines)
   return (
     <form
+      lang="en"
       onSubmit={form.submit}
       className="mt-4 flex flex-wrap items-end gap-3 rounded-3xl bg-[#c8fa1e] p-4 text-gray-950"
     >

@@ -58,7 +58,7 @@ export function RiskTimeline(props: RiskTimelineProps) {
   const rows = buildRiskTimeline(props.forecasts)
   const horizon = TIMELINE_CONFIG.HORIZON_DAYS
   return (
-    <div className="mt-6">
+    <div lang="en" className="mt-6">
       <h3 className="text-base font-extrabold text-gray-950">
         Next {horizon} days: projected units on hand
       </h3>

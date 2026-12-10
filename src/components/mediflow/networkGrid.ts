@@ -7,7 +7,7 @@ import type {
   RiskLevel,
 } from '@/lib/types'
 
-export interface SoonestBatch {
+interface SoonestBatch {
   lotNumber: string
   expiryDate: string
   daysToExpiry: number

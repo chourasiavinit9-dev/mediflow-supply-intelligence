@@ -267,10 +267,10 @@ describe('MediFlow API routes security, workflow, and AI caching', () => {
       .mockResolvedValueOnce({
         text: JSON.stringify({
           summary: 'Facility A holds 5 units of Medicine X with ~4 days cover.',
-          whyShortage:
-            'Daily EWMA demand is 1.25 units/day while Facility B has near-expiry stock.',
+          whyShortage: 'Daily EWMA demand is 1.2 units/day while Facility B has near-expiry stock.',
           affectedFacilities: ['FAC-A', 'FAC-B'],
           recommendedActions: ['Approve B -> A transfer from LOT-BX1 before expiry.'],
+          expectedEffect: 'Cover at Facility A rises to 22.5 days after the transfer.',
         }),
       })
 

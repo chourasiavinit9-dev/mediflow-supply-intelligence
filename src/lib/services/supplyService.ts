@@ -1,7 +1,7 @@
 // Server-only supply intelligence orchestrator uniting RBAC, proposal lifecycle, and audit logs.
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { INPUT_LIMITS, SIMULATION_REFERENCE_DATE } from '../constants'
+import { INPUT_LIMITS } from '../constants'
 import { getSupplyStore } from '../data/store'
 import {
   canDecideProposal,
@@ -11,17 +11,11 @@ import {
   isDecidableProposal,
 } from '../engine/decisionPolicy'
 import { runDeterministicEngine, type EngineRunResult } from '../engine/networkEngine'
-import { matchTransfers, type CandidateProposal } from '../engine/transferMatcher'
+import type { CandidateProposal } from '../engine/transferMatcher'
 import { conflictError, forbiddenError, notFoundError } from '../errors'
 import type { ProposalCreateRequest, ProposalDecisionRequest } from '../schemas'
 import { sanitizeNoteInput } from '../security/sanitize'
-import type {
-  BatchRecord,
-  DashboardSnapshot,
-  NetworkDataset,
-  TransferProposal,
-  VerifiedActor,
-} from '../types'
+import type { BatchRecord, DashboardSnapshot, TransferProposal, VerifiedActor } from '../types'
 import { buildAuditEntry } from './auditEntry'
 import { scopeSnapshotForActor } from './snapshotScope'
 
@@ -31,19 +25,10 @@ export async function getDashboardSnapshot(actor: VerifiedActor): Promise<Dashbo
 }
 
 function findMatchingCandidate(
-  dataset: NetworkDataset,
   engine: EngineRunResult,
   input: ProposalCreateRequest
 ): CandidateProposal {
-  const candidate = matchTransfers({
-    medicines: dataset.medicines,
-    forecasts: engine.forecasts,
-    surpluses: engine.surpluses,
-    batches: dataset.batches,
-    expiryAssessments: engine.expiryAssessments,
-    routes: dataset.routes,
-    referenceDate: SIMULATION_REFERENCE_DATE,
-  }).find(
+  const candidate = engine.transfers.proposals.find(
     (c) =>
       c.donorFacilityId === input.donorFacilityId &&
       c.recipientFacilityId === input.recipientFacilityId &&
@@ -100,7 +85,7 @@ export async function createTransferProposal(
   assertRequestAuthorized(actor, input)
   const store = getSupplyStore()
   const dataset = await store.getDataset()
-  const candidate = findMatchingCandidate(dataset, runDeterministicEngine(dataset), input)
+  const candidate = findMatchingCandidate(runDeterministicEngine(dataset), input)
   const pairHash = computePairStateHash({
     ...input,
     batches: dataset.batches,

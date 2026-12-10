@@ -34,6 +34,7 @@ function snapshotFor(role: 'PHARMACIST' | 'APPROVER'): DashboardSnapshot {
     expiryAssessments: engine.expiryAssessments,
     proposals: dataset.proposals,
     procurementPlan,
+    blockedTransfers: engine.transfers.blocked,
     auditLogs: dataset.auditLogs,
     stateHash: engine.stateHash,
   }
@@ -135,7 +136,7 @@ describe('ProposalsPanel interactions', () => {
       />
     )
     const checks = within(screen.getByRole('article')).getAllByRole('listitem')
-    expect(checks).toHaveLength(4)
+    expect(checks).toHaveLength(6)
     expect(checks[0]).toHaveTextContent('Donor batch stock:')
   })
 })
@@ -217,6 +218,7 @@ describe('ExplainConsole interactions', () => {
           whyShortage: 'Demand exceeds stock.',
           affectedFacilities: ['FAC-A'],
           recommendedActions: ['Transfer from B.'],
+          expectedEffect: 'Cover rises to 22.5 days after the transfer.',
           generatedAt: '2026-12-10T00:00:00.000Z',
         }}
         onSelectFacility={vi.fn()}

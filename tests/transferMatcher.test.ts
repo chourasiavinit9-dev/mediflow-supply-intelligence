@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { SIMULATION_REFERENCE_DATE } from '@/lib/constants'
 import { matchTransfers } from '@/lib/engine/transferMatcher'
+import { buildTransferChecks } from '@/lib/engine/transferChecks'
+import type { ConstraintCode } from '@/lib/types'
 import {
   CRITICAL_RECIPIENT,
   buildBatch,
@@ -25,14 +27,20 @@ function match(overrides: Partial<MatchParams> = {}) {
   })
 }
 
-describe('matchTransfers constraint checks', () => {
-  it('proposes a donor transfer with every constraint passing and donor cover preserved', () => {
-    const [proposal] = match()
+function failedCodes(result: ReturnType<typeof match>): ConstraintCode[] {
+  return (result.blocked[0]?.constraints ?? []).filter((c) => !c.passed).map((c) => c.code)
+}
+
+describe('matchTransfers valid proposals', () => {
+  it('proposes a transfer with all six constraint checks passing and donor cover preserved', () => {
+    const [proposal] = match().proposals
     expect(proposal).toMatchObject({ donorFacilityId: 'FAC-B', recipientFacilityId: 'FAC-A' })
     expect(proposal?.constraints.map((c) => c.code)).toEqual([
       'STOCK_AVAILABLE',
       'EXPIRY_AFTER_ARRIVAL',
       'DONOR_SAFETY_COVER',
+      'ROUTE_AVAILABLE',
+      'TRANSIT_WINDOW',
       'TRANSPORT_CAPACITY',
     ])
     expect(proposal?.constraints.every((c) => c.passed)).toBe(true)
@@ -40,59 +48,35 @@ describe('matchTransfers constraint checks', () => {
     expect(proposal?.quantity).toBe(23)
   })
 
-  it('sends nothing when the route is unavailable or missing', () => {
-    expect(match({ routes: [buildRoute({ isAvailable: false })] })).toEqual([])
-    expect(match({ routes: [] })).toEqual([])
-  })
-
-  it('blocks cold-chain medicines on routes without cold-chain support', () => {
-    const coldMedicine = buildMedicine({ requiresColdChain: true })
-    const routes = [buildRoute({ supportsColdChain: false })]
-    expect(match({ medicines: [coldMedicine], routes })).toEqual([])
-  })
-
-  it('never sends a batch that expires before it can arrive', () => {
-    const batches = [buildBatch({}, 1)]
-    expect(match({ batches, routes: [buildRoute({ transitHours: 48 })] })).toEqual([])
-  })
-
-  it('rejects batches whose post-arrival shelf life is under the minimum', () => {
-    const batches = [buildBatch({}, 5)]
-    expect(match({ batches, routes: [buildRoute({ transitHours: 24 })] })).toEqual([])
-  })
-
-  it('caps the quantity at route capacity', () => {
-    const [proposal] = match({ routes: [buildRoute({ maxBatchUnits: 10 })] })
-    expect(proposal?.quantity).toBe(10)
-  })
-
-  it('does not propose when the donor has no transferable surplus', () => {
-    expect(match({ surpluses: [buildSurplus({ transferableUnits: 0 })] })).toEqual([])
-  })
-
-  it('only serves CRITICAL or HIGH recipients', () => {
-    const medium = { ...CRITICAL_RECIPIENT, riskLevel: 'MEDIUM' as const }
-    expect(match({ forecasts: [buildForecast(), medium] })).toEqual([])
+  it('treats a recipient at its reorder point as short even when risk is only MEDIUM', () => {
+    const medium = {
+      ...CRITICAL_RECIPIENT,
+      currentStock: 20,
+      daysOfCover: 16.7,
+      riskLevel: 'MEDIUM' as const,
+    }
+    expect(match({ forecasts: [buildForecast(), medium] }).proposals).toHaveLength(1)
+    const comfortable = { ...medium, currentStock: 200, daysOfCover: 166 }
+    expect(match({ forecasts: [buildForecast(), comfortable] }).proposals).toEqual([])
   })
 
   it('draws from the earliest-expiring usable batch first (FEFO)', () => {
     const batches = [buildBatch({ id: 'BAT-LATE' }, 90), buildBatch({ id: 'BAT-EARLY' }, 30)]
-    expect(match({ batches })[0]?.batchId).toBe('BAT-EARLY')
+    expect(match({ batches }).proposals[0]?.batchId).toBe('BAT-EARLY')
   })
 
   it('ranks the nearer donor above a farther one', () => {
-    const farDonor = buildForecast({ facilityId: 'FAC-C' })
     const result = match({
-      forecasts: [buildForecast(), farDonor, CRITICAL_RECIPIENT],
+      forecasts: [buildForecast(), buildForecast({ facilityId: 'FAC-C' }), CRITICAL_RECIPIENT],
       surpluses: [buildSurplus(), buildSurplus({ facilityId: 'FAC-C' })],
       batches: [buildBatch(), buildBatch({ id: 'BAT-C', facilityId: 'FAC-C' })],
       routes: [
         buildRoute(),
-        buildRoute({ fromFacilityId: 'FAC-C', distanceKm: 55, transitHours: 12 }),
+        buildRoute({ fromFacilityId: 'FAC-C', distanceKm: 55, transitHours: 9 }),
       ],
     })
-    expect(result.map((p) => p.donorFacilityId)).toEqual(['FAC-B', 'FAC-C'])
-    expect(result[0]!.score).toBeGreaterThan(result[1]!.score)
+    expect(result.proposals.map((p) => p.donorFacilityId)).toEqual(['FAC-B', 'FAC-C'])
+    expect(result.proposals[0]!.score).toBeGreaterThan(result.proposals[1]!.score)
   })
 
   it('scores a proposal that rescues near-expiry stock higher than one that does not', () => {
@@ -110,8 +94,75 @@ describe('matchTransfers constraint checks', () => {
         action: 'TRANSFER_OUT' as const,
       },
     ]
-    const withRescue = match({ expiryAssessments: atRisk })[0]!
-    const withoutRescue = match()[0]!
-    expect(withRescue.score).toBeGreaterThan(withoutRescue.score)
+    const rescued = match({ expiryAssessments: atRisk }).proposals[0]!
+    expect(rescued.score).toBeGreaterThan(match().proposals[0]!.score)
+  })
+})
+
+describe('matchTransfers rejects a candidate for each constraint', () => {
+  it('blocks when the batch would expire before or right after arrival (expiry constraint)', () => {
+    const result = match({
+      batches: [buildBatch({}, 2)],
+      routes: [buildRoute({ transitHours: 48 })],
+    })
+    expect(result.proposals).toEqual([])
+    expect(failedCodes(result)).toContain('EXPIRY_AFTER_ARRIVAL')
+  })
+
+  it('blocks when the donor would fall below its safety stock (stock constraint)', () => {
+    const donor = buildForecast({ currentStock: 30, daysOfCover: 30 })
+    const result = match({
+      forecasts: [donor, CRITICAL_RECIPIENT],
+      surpluses: [buildSurplus({ transferableUnits: 0 })],
+      batches: [buildBatch({ quantity: 30 })],
+    })
+    expect(result.proposals).toEqual([])
+    expect(failedCodes(result)).toEqual(['DONOR_SAFETY_COVER'])
+  })
+
+  it('blocks when there is no route, the route is closed, or cold chain is missing (route constraint)', () => {
+    expect(failedCodes(match({ routes: [] }))).toContain('ROUTE_AVAILABLE')
+    expect(failedCodes(match({ routes: [buildRoute({ isAvailable: false })] }))).toContain(
+      'ROUTE_AVAILABLE'
+    )
+    const cold = buildMedicine({ requiresColdChain: true })
+    const noColdChain = match({
+      medicines: [cold],
+      routes: [buildRoute({ supportsColdChain: false })],
+    })
+    expect(failedCodes(noColdChain)).toContain('ROUTE_AVAILABLE')
+  })
+
+  it('blocks when distance or transit time exceeds the limits (transport time constraint)', () => {
+    expect(failedCodes(match({ routes: [buildRoute({ distanceKm: 120 })] }))).toEqual([
+      'TRANSIT_WINDOW',
+    ])
+    expect(failedCodes(match({ routes: [buildRoute({ transitHours: 20 })] }))).toContain(
+      'TRANSIT_WINDOW'
+    )
+  })
+
+  it('blocks when the shipment exceeds route capacity (capacity constraint)', () => {
+    const result = match({ routes: [buildRoute({ maxBatchUnits: 10 })] })
+    expect(result.proposals).toEqual([])
+    expect(failedCodes(result)).toEqual(['TRANSPORT_CAPACITY'])
+    expect(result.blocked[0]?.blockedReason).toContain('Shipment capacity')
+  })
+
+  it('checks donor batch stock directly when the requested quantity exceeds the batch', () => {
+    const checks = buildTransferChecks({
+      quantity: 50,
+      batchQuantity: 10,
+      shelfDaysAfterArrival: 30,
+      donorCoverAfterDays: 30,
+      safetyDays: 10,
+      requiresColdChain: false,
+      route: buildRoute(),
+    })
+    expect(checks.filter((c) => !c.passed).map((c) => c.code)).toEqual(['STOCK_AVAILABLE'])
+  })
+
+  it('produces no candidates when the donor has no usable batch at all', () => {
+    expect(match({ batches: [buildBatch({}, -3)] })).toEqual({ proposals: [], blocked: [] })
   })
 })

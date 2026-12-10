@@ -81,7 +81,7 @@ describe('MediFlow deterministic supply engine', () => {
         ),
       })
     )
-    const candidates = matchTransfers({
+    const { proposals: candidates } = matchTransfers({
       medicines: seed.medicines,
       forecasts,
       surpluses,
@@ -184,7 +184,7 @@ describe('MediFlow deterministic supply engine', () => {
       daysOfCover: 3.3,
       riskLevel: 'CRITICAL' as const,
     }
-    const candidates = matchTransfers({
+    const { proposals: candidates } = matchTransfers({
       medicines: [medX],
       forecasts: [lowDonorForecast, criticalRecipient],
       surpluses: [surplus],

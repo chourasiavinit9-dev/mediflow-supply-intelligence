@@ -42,6 +42,8 @@ export const INPUT_LIMITS = {
   AI_ACTION_MIN: 5,
   AI_ACTION_MAX: 260,
   AI_ACTION_LIST_MAX: 6,
+  AI_EFFECT_MIN: 10,
+  AI_EFFECT_MAX: 400,
   PROPOSAL_ID_SUFFIX_MIN: 3,
   PROPOSAL_ID_SUFFIX_MAX: 8,
   PROPOSAL_ID_SUFFIX_LENGTH: 6,
@@ -78,7 +80,25 @@ export const EXPIRY_THRESHOLDS = {
 
 export const PROCUREMENT_CONFIG = {
   ORDER_CYCLE_DAYS: 30,
+  /** Simulated cost model so the planner can compare a transfer with a supplier purchase. */
+  TRANSFER_COST_PER_KM_USD: 2.5,
+  TRANSFER_FIXED_COST_USD: 15,
+  PURCHASE_ORDER_FEE_USD: 40,
+  /** EWMA vs plain average gap that counts as a rising or falling consumption trend. */
+  TREND_BAND_RATIO: 0.05,
 } as const
+
+export const TRANSPORT_LIMITS = {
+  MAX_TRANSIT_HOURS: 12,
+} as const
+
+export const TIMELINE_CONFIG = {
+  HORIZON_DAYS: 14,
+  WEEK_DAYS: 7,
+  MAX_ROWS: 10,
+} as const
+
+export const MAX_BLOCKED_TRANSFERS = 6
 
 export const PROPOSAL_SCORING = {
   QUANTITY_WEIGHT: 30,

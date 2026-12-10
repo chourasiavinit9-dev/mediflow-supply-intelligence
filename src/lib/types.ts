@@ -106,8 +106,16 @@ export interface SurplusAssessment {
   nearExpiryTransferUnits: number
 }
 
+export type ConstraintCode =
+  | 'STOCK_AVAILABLE'
+  | 'EXPIRY_AFTER_ARRIVAL'
+  | 'DONOR_SAFETY_COVER'
+  | 'ROUTE_AVAILABLE'
+  | 'TRANSIT_WINDOW'
+  | 'TRANSPORT_CAPACITY'
+
 export interface ConstraintCheck {
-  code: 'STOCK_AVAILABLE' | 'EXPIRY_AFTER_ARRIVAL' | 'DONOR_SAFETY_COVER' | 'TRANSPORT_CAPACITY'
+  code: ConstraintCode
   label: string
   passed: boolean
   detail: string
@@ -136,14 +144,31 @@ export interface TransferProposal {
   decisionNote: string | null
 }
 
+export type DemandTrend = 'RISING' | 'STABLE' | 'FALLING'
+
+/** A transfer candidate that failed at least one constraint, kept so the UI can show why. */
+export interface BlockedTransfer {
+  donorFacilityId: string
+  recipientFacilityId: string
+  medicineId: string
+  quantity: number
+  constraints: ConstraintCheck[]
+  blockedReason: string
+}
+
 export interface ProcurementPlanItem {
   facilityId: string
   medicineId: string
   currentStock: number
   effectiveDailyDemand: number
+  demandTrend: DemandTrend
   safetyStockUnits: number
   supplierLeadTimeDays: number
+  expectedDemandDuringLeadUnits: number
   reorderPointUnits: number
+  purchaseCostUsd: number
+  transferCostUsd: number | null
+  transferTransitHours: number | null
   recommendedOrderQty: number
   recommendedOrderDate: string
   preferTransferFirst: boolean
@@ -160,6 +185,7 @@ export type AiExplanationResult =
       whyShortage: string
       affectedFacilities: string[]
       recommendedActions: string[]
+      expectedEffect: string
       generatedAt: string
     }
   | {
@@ -170,6 +196,7 @@ export type AiExplanationResult =
       whyShortage: string
       affectedFacilities: string[]
       recommendedActions: string[]
+      expectedEffect: string
       generatedAt: string
     }
 
@@ -193,6 +220,7 @@ export interface DashboardSnapshot {
   expiryAssessments: BatchExpiryAssessment[]
   proposals: TransferProposal[]
   procurementPlan: ProcurementPlanItem[]
+  blockedTransfers: BlockedTransfer[]
   auditLogs: AuditLogEntry[]
   stateHash: string
 }

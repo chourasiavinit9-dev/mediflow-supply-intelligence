@@ -44,6 +44,9 @@ export function scopeSnapshotForActor(
     expiryAssessments: engine.expiryAssessments.filter((e) => canView(e.facilityId)),
     proposals,
     procurementPlan: buildVisibleProcurementPlan(dataset, engine, proposals, canView),
+    blockedTransfers: engine.transfers.blocked.filter(
+      (b) => canView(b.recipientFacilityId) || canView(b.donorFacilityId)
+    ),
     auditLogs: dataset.auditLogs.slice(0, SECURITY_LIMITS.AUDIT_LOG_SNAPSHOT_LIMIT),
     stateHash: engine.stateHash,
   }

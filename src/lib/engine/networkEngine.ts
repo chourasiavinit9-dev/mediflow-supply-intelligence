@@ -10,11 +10,13 @@ import { assessFacilityMedicineExpiry } from './expiryRisk'
 import { fnv1a32 } from './hashUtils'
 import { computeStockForecast } from './stockoutRisk'
 import { computeSurplus } from './surplus'
+import { matchTransfers, type TransferMatchResult } from './transferMatcher'
 
 export interface EngineRunResult {
   forecasts: StockForecast[]
   expiryAssessments: BatchExpiryAssessment[]
   surpluses: SurplusAssessment[]
+  transfers: TransferMatchResult
   stateHash: string
 }
 
@@ -64,19 +66,36 @@ function buildStateHash(dataset: NetworkDataset): string {
   return fnv1a32(`${stock.join('|')}#${proposals.join('|')}`)
 }
 
-export function runDeterministicEngine(dataset: NetworkDataset): EngineRunResult {
-  const forecasts = buildForecasts(dataset)
-  const expiryAssessments = forecasts.flatMap((forecast) =>
+function buildExpiryAssessments(
+  dataset: NetworkDataset,
+  forecasts: StockForecast[]
+): BatchExpiryAssessment[] {
+  return forecasts.flatMap((forecast) =>
     assessFacilityMedicineExpiry({
       batches: forPair(dataset.batches, forecast),
       effectiveDailyDemand: forecast.effectiveDailyDemand,
       referenceDate: SIMULATION_REFERENCE_DATE,
     })
   )
+}
+
+export function runDeterministicEngine(dataset: NetworkDataset): EngineRunResult {
+  const forecasts = buildForecasts(dataset)
+  const expiryAssessments = buildExpiryAssessments(dataset, forecasts)
+  const surpluses = buildSurpluses(dataset, forecasts, expiryAssessments)
   return {
     forecasts,
     expiryAssessments,
-    surpluses: buildSurpluses(dataset, forecasts, expiryAssessments),
+    surpluses,
+    transfers: matchTransfers({
+      medicines: dataset.medicines,
+      forecasts,
+      surpluses,
+      batches: dataset.batches,
+      expiryAssessments,
+      routes: dataset.routes,
+      referenceDate: SIMULATION_REFERENCE_DATE,
+    }),
     stateHash: buildStateHash(dataset),
   }
 }

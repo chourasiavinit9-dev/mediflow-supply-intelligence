@@ -12,8 +12,15 @@ const AI_RESPONSE_JSON_SCHEMA = {
     whyShortage: { type: 'string' },
     affectedFacilities: { type: 'array', items: { type: 'string' } },
     recommendedActions: { type: 'array', items: { type: 'string' } },
+    expectedEffect: { type: 'string' },
   },
-  required: ['summary', 'whyShortage', 'affectedFacilities', 'recommendedActions'],
+  required: [
+    'summary',
+    'whyShortage',
+    'affectedFacilities',
+    'recommendedActions',
+    'expectedEffect',
+  ],
 } as const
 
 async function requestStructuredExplanation(

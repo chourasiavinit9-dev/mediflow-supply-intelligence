@@ -1,41 +1,69 @@
-// Pure prompt payload and rule-based explanation builders over already-computed engine numbers.
+// Pure prompt and rule-based explanation builders; every number comes from the engine facts.
 import type { AiExplainRequest } from '../schemas'
-import type { AiExplanationResult, DashboardSnapshot, TransferProposal } from '../types'
+import type { AiExplanationResult, DashboardSnapshot } from '../types'
+import { buildExplanationFacts, type ExplanationFacts } from './aiFacts'
 
-const MAX_PROMPT_TRANSFERS = 3
-const DEFAULT_QUESTION = 'Why is this shortage occurring and what transfer or reorder resolves it?'
+const DEFAULT_QUESTION =
+  'Why may this shortage occur, who is affected, and which action reduces the risk?'
+const NO_FACTS_MESSAGE = 'No computed figures are available for this facility and medicine.'
 
-function findTargetForecast(snapshot: DashboardSnapshot, input: AiExplainRequest) {
-  return snapshot.forecasts.find(
-    (f) => f.facilityId === input.recipientFacilityId && f.medicineId === input.medicineId
-  )
+const OUTPUT_CONTRACT = {
+  summary: 'One sentence restating stock and days of cover from facts.',
+  whyShortage: 'Why a shortage may occur: cite consumption trend and supplier lead time.',
+  affectedFacilities: 'Which facilities are affected, by name, with their role.',
+  recommendedActions: 'Which action reduces the risk: a transfer and/or a procurement order.',
+  expectedEffect: 'The expected effect of the action, using cover and units from facts.',
+} as const
+
+function describeCover(facts: ExplanationFacts): string {
+  return facts.daysOfCover === null
+    ? 'no recorded consumption'
+    : `${facts.daysOfCover} days of cover`
 }
 
-function findAtRiskBatches(snapshot: DashboardSnapshot, input: AiExplainRequest) {
-  return snapshot.expiryAssessments.filter(
-    (e) => e.medicineId === input.medicineId && e.atRiskUnits > 0
-  )
+function describeWhy(facts: ExplanationFacts): string {
+  const trend = `Consumption is ${facts.dailyDemand} units/day and ${facts.demandTrend.toLowerCase()}.`
+  if (facts.daysOfCover === null || facts.stockoutDate === null) {
+    return `${trend} No stockout is forecast.`
+  }
+  const lead = facts.supplierLeadTimeDays
+  const timing =
+    facts.daysOfCover < lead
+      ? `stock runs out on ${facts.stockoutDate}, before a supplier order (${lead}-day lead time) could arrive`
+      : `stock runs out on ${facts.stockoutDate}; a supplier order takes ${lead} days`
+  return `${trend} At that rate ${timing}.`
 }
 
-function describeTargetForecast(snapshot: DashboardSnapshot, input: AiExplainRequest): string {
-  const forecast = findTargetForecast(snapshot, input)
-  const medicine = snapshot.medicines.find((m) => m.id === input.medicineId)
-  const facility = snapshot.facilities.find((f) => f.id === input.recipientFacilityId)
-  const cover = forecast?.daysOfCover ?? 'N/A'
-  const risk = forecast?.riskLevel ?? 'LOW'
-  const name = `${facility?.name ?? input.recipientFacilityId}`
-  return `${name} holds ${forecast?.currentStock ?? 0} units of ${medicine?.name ?? input.medicineId} (${cover} days cover, ${risk} risk).`
+function describeActions(facts: ExplanationFacts): string[] {
+  const actions: string[] = []
+  const { transfer, procurement } = facts
+  if (transfer) {
+    actions.push(
+      `Request transfer ${transfer.id}: ${transfer.quantity} units from ${transfer.donor}, ${transfer.distanceKm} km and ${transfer.transitHours} h away.`
+    )
+  }
+  if (procurement) {
+    const prefix = transfer ? 'If the transfer is declined, order' : 'Order'
+    actions.push(`${prefix} ${procurement.orderQuantity} units by ${procurement.orderDate}.`)
+  }
+  actions.push('An Authorised Approver must sign off before any stock moves.')
+  return actions
 }
 
-function describeDonorAction(top: TransferProposal | undefined): string {
-  if (!top) return 'Trigger supplier procurement reorder immediately.'
-  return `Transfer ${top.quantity} units from ${top.donorFacilityId} (${top.transitHours}h, score ${top.score}/100).`
+function describeEffect(facts: ExplanationFacts): string {
+  const { transfer, procurement } = facts
+  if (transfer) {
+    return `Cover rises to ${transfer.recipientCoverAfterDays} days, ${transfer.donor} keeps ${transfer.donorCoverAfterDays} days, and ${transfer.rescuedAtRiskUnits} near-expiry units are used.`
+  }
+  if (procurement) {
+    return `A supplier order of ${procurement.orderQuantity} units restores stock above the ${procurement.reorderPointUnits}-unit reorder point.`
+  }
+  return 'No action is needed now; keep monitoring consumption and expiry.'
 }
 
-function describeExpiryRisk(snapshot: DashboardSnapshot, input: AiExplainRequest): string {
-  const risk = findAtRiskBatches(snapshot, input)[0]
-  if (!risk) return 'No immediate expiry waste detected.'
-  return `Batch ${risk.lotNumber} at ${risk.facilityId} has ${risk.atRiskUnits} units at expiry risk (${risk.daysToExpiry}d left).`
+function describeAffected(facts: ExplanationFacts): string[] {
+  const recipient = `${facts.facility} (short, ${facts.riskLevel})`
+  return facts.transfer ? [recipient, `${facts.transfer.donor} (donor)`] : [recipient]
 }
 
 /** Honest deterministic explanation used whenever Gemini is unavailable; labelled `rule-based`, never cached. */
@@ -43,62 +71,29 @@ export function buildRuleBasedFallback(
   snapshot: DashboardSnapshot,
   input: AiExplainRequest
 ): AiExplanationResult {
-  const forecast = findTargetForecast(snapshot, input)
-  const top = snapshot.proposals.find(
-    (p) => p.recipientFacilityId === input.recipientFacilityId && p.medicineId === input.medicineId
-  )
-  const affected = top
-    ? [input.recipientFacilityId, top.donorFacilityId]
-    : [input.recipientFacilityId]
+  const facts = buildExplanationFacts(snapshot, input)
   return {
     source: 'rule-based',
     model: 'deterministic-fallback',
     cached: false,
-    summary: describeTargetForecast(snapshot, input),
-    whyShortage: `EWMA demand is ${forecast?.effectiveDailyDemand ?? 0} units/day with stockout on ${forecast?.predictedStockoutDate ?? 'N/A'}. ${describeExpiryRisk(snapshot, input)}`,
-    affectedFacilities: affected,
-    recommendedActions: [
-      describeDonorAction(top),
-      'Route proposal to Authorised Approver for sign-off before dispatch.',
-    ],
+    summary: facts
+      ? `${facts.facility} holds ${facts.stock} units of ${facts.medicine}: ${describeCover(facts)} (${facts.riskLevel} risk).`
+      : NO_FACTS_MESSAGE,
+    whyShortage: facts ? describeWhy(facts) : NO_FACTS_MESSAGE,
+    affectedFacilities: facts ? describeAffected(facts) : [input.recipientFacilityId],
+    recommendedActions: facts ? describeActions(facts) : [NO_FACTS_MESSAGE],
+    expectedEffect: facts ? describeEffect(facts) : NO_FACTS_MESSAGE,
     generatedAt: new Date().toISOString(),
   }
 }
 
-function summarizeTransfers(snapshot: DashboardSnapshot, input: AiExplainRequest) {
-  return snapshot.proposals
-    .filter((p) => p.medicineId === input.medicineId)
-    .slice(0, MAX_PROMPT_TRANSFERS)
-    .map((p) => ({
-      id: p.id,
-      from: p.donorFacilityId,
-      to: p.recipientFacilityId,
-      qty: p.quantity,
-      score: p.score,
-    }))
-}
-
-function summarizeExpiryRisks(snapshot: DashboardSnapshot, input: AiExplainRequest) {
-  return findAtRiskBatches(snapshot, input).map((e) => ({
-    facility: e.facilityId,
-    lot: e.lotNumber,
-    atRiskUnits: e.atRiskUnits,
-    daysToExpiry: e.daysToExpiry,
-  }))
-}
-
-/** Prompt carries only engine-computed figures plus the sanitised question; Gemini explains, never calculates. */
-export function buildGeminiPrompt(
-  snapshot: DashboardSnapshot,
-  input: AiExplainRequest,
-  question: string
-): string {
+/** Prompt carries only engine facts plus the sanitised question; Gemini explains, never calculates. */
+export function buildGeminiPrompt(facts: ExplanationFacts, question: string): string {
   return JSON.stringify({
-    instruction: 'Explain computed metrics concisely. Never invent stock numbers.',
-    med: snapshot.medicines.find((m) => m.id === input.medicineId),
-    fc: findTargetForecast(snapshot, input),
-    transfers: summarizeTransfers(snapshot, input),
-    expiryRisks: summarizeExpiryRisks(snapshot, input),
+    instruction:
+      'Answer the three questions in outputContract using only numbers that appear in facts. Never invent stock numbers.',
+    facts,
+    outputContract: OUTPUT_CONTRACT,
     ask: question || DEFAULT_QUESTION,
   })
 }

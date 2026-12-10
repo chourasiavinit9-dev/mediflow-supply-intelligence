@@ -26,9 +26,10 @@ vi.mock('@/lib/firebase/admin', () => ({
 
 const VALID_AI_OUTPUT = {
   summary: 'Facility A holds 5 units of Medicine X with about 4 days cover.',
-  whyShortage: 'EWMA demand of 1.25 units per day exceeds the remaining stock.',
+  whyShortage: 'EWMA demand of 1.2 units per day exceeds the remaining stock.',
   affectedFacilities: ['FAC-A', 'FAC-B'],
   recommendedActions: ['Approve the B to A transfer before LOT-BX1 expires.'],
+  expectedEffect: 'Cover at Facility A rises well above the safety threshold.',
 }
 
 function request(params: {
@@ -210,6 +211,28 @@ describe('Gemini integration behaviour', () => {
     expect(generateContentMock).toHaveBeenCalledTimes(GEMINI_MODELS.length)
     await explainAs('SUPPLY_MANAGER', EXPLAIN_X_AT_A)
     expect(generateContentMock).toHaveBeenCalledTimes(GEMINI_MODELS.length * 2)
+  })
+
+  it('rejects AI text that invents a number and falls back to labelled rule-based output', async () => {
+    generateContentMock.mockResolvedValue({
+      text: JSON.stringify({
+        ...VALID_AI_OUTPUT,
+        summary: 'Facility A holds 999 units of Medicine X.',
+      }),
+    })
+    const body = await (await explainAs('SUPPLY_MANAGER', EXPLAIN_X_AT_A)).json()
+    expect(body.explanation.source).toBe('rule-based')
+    expect(JSON.stringify(body)).not.toContain('999')
+    expect(generateContentMock).toHaveBeenCalledTimes(GEMINI_MODELS.length)
+  })
+
+  it('answers all three questions with figures taken from the engine', async () => {
+    delete process.env.GEMINI_API_KEY
+    const { explanation } = await (await explainAs('SUPPLY_MANAGER', EXPLAIN_X_AT_A)).json()
+    expect(explanation.whyShortage).toMatch(/units\/day.*2026-12-14.*7-day lead time/)
+    expect(explanation.affectedFacilities.join(' ')).toContain('Facility B')
+    expect(explanation.recommendedActions[0]).toContain('22 units')
+    expect(explanation.expectedEffect).toContain('22.5 days')
   })
 
   it('falls back to rule-based output when Gemini throws on every model', async () => {

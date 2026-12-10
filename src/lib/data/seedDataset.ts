@@ -3,7 +3,7 @@ import { SIMULATION_REFERENCE_DATE } from '../constants'
 import { computePairStateHash } from '../engine/decisionPolicy'
 import { runDeterministicEngine } from '../engine/networkEngine'
 import { createSimulatedNetworkSeed, type SimulatedNetworkSeed } from '../engine/simulatedData'
-import { matchTransfers, type CandidateProposal } from '../engine/transferMatcher'
+import type { CandidateProposal } from '../engine/transferMatcher'
 import type { AuditLogEntry, NetworkDataset, TransferProposal } from '../types'
 
 const PROPOSAL_NUMBER_DIGITS = 3
@@ -48,15 +48,7 @@ function buildSeedAuditLogs(proposals: TransferProposal[]): AuditLogEntry[] {
 export function buildSeededDataset(): NetworkDataset {
   const seed = createSimulatedNetworkSeed()
   const engine = runDeterministicEngine({ ...seed, proposals: [], auditLogs: [] })
-  const candidates = matchTransfers({
-    medicines: seed.medicines,
-    forecasts: engine.forecasts,
-    surpluses: engine.surpluses,
-    batches: seed.batches,
-    expiryAssessments: engine.expiryAssessments,
-    routes: seed.routes,
-    referenceDate: SIMULATION_REFERENCE_DATE,
-  })
+  const candidates = engine.transfers.proposals
   const proposals = buildSeedProposals(seed, candidates)
   return { ...seed, proposals, auditLogs: buildSeedAuditLogs(proposals) }
 }

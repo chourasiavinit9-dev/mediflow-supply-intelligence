@@ -3,10 +3,13 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { GEMINI_MODELS, SECURITY_LIMITS } from '../constants'
 import { getSupplyStore } from '../data/store'
+import { logger } from '../logger'
 import { notFoundError } from '../errors'
 import type { AiExplainRequest, AiExplanationOutput } from '../schemas'
 import { sanitizePromptInput } from '../security/sanitize'
 import type { AiExplanationResult, DashboardSnapshot, VerifiedActor } from '../types'
+import { buildExplanationFacts } from './aiFacts'
+import { findUngroundedNumbers } from './aiGrounding'
 import { buildGeminiPrompt, buildRuleBasedFallback } from './aiPrompts'
 import { buildAuditEntry } from './auditEntry'
 import { callGeminiModel } from './geminiClient'
@@ -57,11 +60,16 @@ async function generateWithFallback(
   input: AiExplainRequest,
   cacheKey: string
 ): Promise<AiExplanationResult> {
+  const facts = buildExplanationFacts(snapshot, input)
+  if (!facts) return buildRuleBasedFallback(snapshot, input)
   const question = input.focusQuestion ? sanitizePromptInput(input.focusQuestion) : ''
-  const prompt = buildGeminiPrompt(snapshot, input, question)
+  const prompt = buildGeminiPrompt(facts, question)
   for (const model of GEMINI_MODELS) {
     const output = await callGeminiModel(model, prompt)
-    if (output) return cacheGeminiResult(cacheKey, model, output)
+    if (!output) continue
+    const invented = findUngroundedNumbers(output, facts)
+    if (invented.length === 0) return cacheGeminiResult(cacheKey, model, output)
+    logger.warn('gemini_output_ungrounded', { model, count: invented.length })
   }
   return buildRuleBasedFallback(snapshot, input)
 }

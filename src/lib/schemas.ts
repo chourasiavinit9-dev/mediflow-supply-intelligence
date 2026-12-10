@@ -83,6 +83,7 @@ export const AiExplanationOutputSchema = z.object({
     )
     .min(1)
     .max(INPUT_LIMITS.AI_FACILITY_LIST_MAX),
+  expectedEffect: z.string().trim().min(INPUT_LIMITS.AI_EFFECT_MIN).max(INPUT_LIMITS.AI_EFFECT_MAX),
   recommendedActions: z
     .array(z.string().trim().min(INPUT_LIMITS.AI_ACTION_MIN).max(INPUT_LIMITS.AI_ACTION_MAX))
     .min(1)

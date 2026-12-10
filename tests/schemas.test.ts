@@ -64,6 +64,7 @@ describe('MediFlow Zod schemas', () => {
       whyShortage: 'Daily EWMA consumption exceeds current stock while Facility B holds surplus.',
       affectedFacilities: ['FAC-A', 'FAC-B'],
       recommendedActions: ['Approve B to A transfer for 25 units.'],
+      expectedEffect: 'Facility A cover rises to about 22 days.',
     })
     const outBad = AiExplanationOutputSchema.safeParse({
       summary: 'short',
@@ -74,5 +75,15 @@ describe('MediFlow Zod schemas', () => {
     expect(reqOk.success).toBe(true)
     expect(outOk.success).toBe(true)
     expect(outBad.success).toBe(false)
+  })
+
+  it('requires an expected effect so every explanation answers the third question', () => {
+    const withoutEffect = AiExplanationOutputSchema.safeParse({
+      summary: 'Facility A holds 5 units of Medicine X.',
+      whyShortage: 'Daily consumption exceeds current stock.',
+      affectedFacilities: ['FAC-A'],
+      recommendedActions: ['Approve the transfer.'],
+    })
+    expect(withoutEffect.success).toBe(false)
   })
 })

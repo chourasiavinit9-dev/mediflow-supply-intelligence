@@ -34,6 +34,7 @@ function makeSnapshot(role: 'PHARMACIST' | 'SUPPLY_MANAGER' | 'APPROVER'): Dashb
     expiryAssessments: [],
     proposals: data.proposals,
     procurementPlan: [],
+    blockedTransfers: [],
     auditLogs: data.auditLogs,
     stateHash: 'test-hash',
   }
@@ -77,6 +78,7 @@ describe('MediFlow accessible UI components', () => {
           whyShortage: 'Daily demand exceeds cover.',
           affectedFacilities: ['FAC-A', 'FAC-B'],
           recommendedActions: ['Approve transfer from Facility B.'],
+          expectedEffect: 'Cover rises to 22.5 days after the transfer.',
           generatedAt: '2026-12-10T08:00:00.000Z',
         }}
         onSelectFacility={vi.fn()}

@@ -18,6 +18,7 @@ const initialSnapshot: DashboardSnapshot = {
   expiryAssessments: [],
   proposals: [],
   procurementPlan: [],
+  blockedTransfers: [],
   auditLogs: [],
   stateHash: 'initial',
 }
@@ -30,6 +31,7 @@ const ruleBasedExplanation = {
   whyShortage: 'Demand exceeds the remaining stock.',
   affectedFacilities: ['Facility A'],
   recommendedActions: ['Transfer from Facility B.'],
+  expectedEffect: 'Cover rises to 22.5 days.',
   generatedAt: '2026-12-10T00:00:00.000Z',
 }
 

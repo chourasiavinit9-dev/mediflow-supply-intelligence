@@ -13,14 +13,14 @@ Measured on this tree with the commands in the last column.
 
 | Metric                                     | Value                                         | Command                                                                                      |
 | ------------------------------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Source files (`src/`)                      | 89 `.ts`/`.tsx`                               | `find src -name "*.ts" -o -name "*.tsx" \| wc -l`                                            |
-| Median / longest file                      | 61 / 237 lines ([types.ts](src/lib/types.ts)) | `wc -l` over `src`                                                                           |
+| Source files (`src/`)                      | 93 `.ts`/`.tsx`                               | `find src -name "*.ts" -o -name "*.tsx" \| wc -l`                                            |
+| Median / longest file                      | 66 / 239 lines ([types.ts](src/lib/types.ts)) | `wc -l` over `src`                                                                           |
 | Longest function                           | 25 lines                                      | `eslint src --rule '{"max-lines-per-function":["error",{"max":0}]}'`, read the largest count |
 | Max cyclomatic complexity                  | 10 (limit 12)                                 | `eslint src --rule '{"complexity":["error",0]}'`, read the largest count                     |
 | `any`, `!`, `as` casts                     | 0 (apart from `as const`)                     | `grep -rnE "(: any\b\|as any\b\|<any>)" src tests`                                           |
 | `eslint-disable`, `@ts-ignore`, TODO/FIXME | 0                                             | `grep -rnE "eslint-disable\|@ts-ignore\|TODO\|FIXME" src tests`                              |
 | `console.*` calls                          | 3, all in [logger.ts](src/lib/logger.ts)      | `grep -rn "console\." src`                                                                   |
-| Duplication                                | 0 clones (0.00%) across 87 files              | `npx jscpd src --min-lines 8 --min-tokens 70`                                                |
+| Duplication                                | 0 clones (0.00%) across 91 files              | `npx jscpd src --min-lines 8 --min-tokens 70`                                                |
 | Unused exports/files/deps                  | 0                                             | `npm run check:exports`                                                                      |
 | Lint warnings                              | 0                                             | `npm run lint`                                                                               |
 

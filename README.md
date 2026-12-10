@@ -41,7 +41,7 @@ The engine is pure TypeScript and produces every number. Gemini only explains th
 90-day seeded history + batches
    -> forecast (EWMA x weekday)  -> days of cover, stockout date, risk tier
    -> FEFO expiry               -> units at risk, action per batch
-   -> donor surplus             -> transfer matcher (6 checks) -> ranked PENDING proposals + blocked list
+   -> donor surplus             -> transfer matcher (6 checks) -> ranked PROPOSED proposals + blocked list
    -> procurement planner       -> reorder qty/date, transfer-first when faster or cheaper
    -> engine facts -> one Gemini call (or labelled rule-based text) -> Zod + number check
    -> Authorised Approver approves or rejects -> stock moves, audit log entry
@@ -62,15 +62,15 @@ This is reproduced by [scenario.test.tsx](tests/scenario.test.tsx) (engine outpu
 
 ## 5. Where Each Core Feature Lives
 
-Each feature has its own labelled section, linked from the main navigation, with a one-sentence purpose and the problem it solves in real numbers. The full requirement-to-test matrix is in [PROBLEM_ALIGNMENT.md](PROBLEM_ALIGNMENT.md).
+Each feature has its own labelled section, linked from the main navigation, with a one-sentence purpose and the problem it solves in real numbers. A **Network** section above them shows every medicine at every facility on one screen (units, days of cover, risk icon and text, soonest-expiring lot). The full requirement-to-test matrix is in [PROBLEM_ALIGNMENT.md](PROBLEM_ALIGNMENT.md).
 
-| Feature                          | Nav link       | What you see                                                                                                                                                                 |
-| -------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Predictive Stockout Intelligence | Stockout       | Alerts by days to stockout, 14-day projected-units timeline, risk table with "Why?" buttons                                                                                  |
-| Medicine Expiry Intelligence     | Expiry         | Per-batch units, units used before expiry, units at risk, action badge                                                                                                       |
-| Smart Resource Redistribution    | Redistribution | Ranked proposals with a PASS/FAIL list for six checks, approval notice, rejected candidates with the failing check                                                           |
-| Intelligent Procurement Planning | Procurement    | Consumption trend, stock, demand over lead time, safety stock, reorder point, costs, and a "transfer first" statement                                                        |
-| AI Decision Intelligence         | AI Decision    | Three labelled answers (why a shortage may occur, which facilities are affected, which action reduces risk) plus the expected effect, labelled `AI` or `Rule-based fallback` |
+| Feature                          | Nav link       | What you see                                                                                                                                                                                             |
+| -------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Predictive Stockout Intelligence | Stockout       | Alerts by days to stockout, each with an SVG of 30 days of consumption, the forecast line and the stock-out date plus the arithmetic ("5 units ÷ 1.2 units/day = 4.2 days"); 14-day timeline; risk table |
+| Medicine Expiry Intelligence     | Expiry         | Per batch: units used before expiry, units likely unused, recommended action (use first, transfer out, return or discount, monitor), units a proposed transfer prevents; avoidable-wastage total         |
+| Smart Resource Redistribution    | Redistribution | Ranked `PROPOSED` cards with a PASS/FAIL list for six checks and the wastage each prevents; approver-only Approve/Reject with a required rejection reason; rejected candidates                           |
+| Intelligent Procurement Planning | Procurement    | Consumption trend, stock, demand over lead time, safety stock, reorder point, costs, and a "transfer first" statement                                                                                    |
+| AI Decision Intelligence         | AI Decision    | Three labelled answers (why a shortage may occur, which facilities are affected, which action reduces risk) plus the expected effect, labelled `AI` or `Rule-based fallback`                             |
 
 ## 6. Assumptions
 
@@ -91,8 +91,8 @@ npm run dev                  # http://localhost:3000
 
 ```bash
 npm run lint && npm run typecheck && npm run format:check && npm run check:exports
-npm run test:coverage        # Vitest: 194 tests in 23 files
-npm run build && npm run test:e2e   # Playwright + axe: 8 tests against next start
+npm run test:coverage        # Vitest: 212 tests in 27 files
+npm run build && npm run test:e2e   # Playwright + axe: 10 tests against next start
 npm run smoke                # boots the production build, probes key routes
 ```
 
@@ -100,15 +100,15 @@ Requires Node.js `>= 22`. Without keys the app runs fully in memory and uses the
 
 ## 8. Code Map
 
-| Folder                       | Responsibility                                                         | Entry file                                                     |
-| ---------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `src/app/api/**`             | Route handlers: parse, authorize, call a service, shape the response   | [dashboard/route.ts](src/app/api/dashboard/route.ts)           |
-| `src/lib/engine/**`          | Pure forecast, risk, expiry, transfer, procurement, timeline, policy   | [networkEngine.ts](src/lib/engine/networkEngine.ts)            |
-| `src/lib/services/**`        | Role scoping, proposals, demo loader, AI facts, prompts, Gemini client | [supplyService.ts](src/lib/services/supplyService.ts)          |
-| `src/lib/data/**`            | Store contract with in-memory and Firestore Admin adapters             | [store.ts](src/lib/data/store.ts)                              |
-| `src/lib/auth/**`            | Signed session cookie, Firebase token check, `secureRoute`             | [session.ts](src/lib/auth/session.ts)                          |
-| `src/components/mediflow/**` | Accessible UI: five feature sections, demo panel, state hook           | [MediFlowShell.tsx](src/components/mediflow/MediFlowShell.tsx) |
-| `tests/**`                   | 23 Vitest files and a Playwright + axe spec                            | [mediflow.spec.ts](tests/e2e/mediflow.spec.ts)                 |
+| Folder                       | Responsibility                                                             | Entry file                                                     |
+| ---------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `src/app/api/**`             | Route handlers: parse, authorize, call a service, shape the response       | [dashboard/route.ts](src/app/api/dashboard/route.ts)           |
+| `src/lib/engine/**`          | Pure forecast, risk, expiry, transfer, procurement, timeline, policy       | [networkEngine.ts](src/lib/engine/networkEngine.ts)            |
+| `src/lib/services/**`        | Role scoping, proposals, demo loader, AI facts, prompts, Gemini client     | [supplyService.ts](src/lib/services/supplyService.ts)          |
+| `src/lib/data/**`            | Store contract with in-memory and Firestore Admin adapters                 | [store.ts](src/lib/data/store.ts)                              |
+| `src/lib/auth/**`            | Signed session cookie, Firebase token check, `secureRoute`                 | [session.ts](src/lib/auth/session.ts)                          |
+| `src/components/mediflow/**` | Accessible UI: network grid, five feature sections, demo panel, state hook | [MediFlowShell.tsx](src/components/mediflow/MediFlowShell.tsx) |
+| `tests/**`                   | 27 Vitest files and a Playwright + axe spec                                | [mediflow.spec.ts](tests/e2e/mediflow.spec.ts)                 |
 
 ## 9. Technology and Google Services
 
@@ -121,10 +121,10 @@ Next.js 16 (App Router, `src/proxy.ts` nonce CSP), React 19, TypeScript 5 `stric
 
 | Dimension         | Evidence                                     | Headline number                                                                                                |
 | ----------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Code Quality      | [CODE_QUALITY.md](CODE_QUALITY.md)           | 89 source files, longest 237 lines, longest function 25, max complexity 10, 0 `any`, 0 clones, 0 lint warnings |
+| Code Quality      | [CODE_QUALITY.md](CODE_QUALITY.md)           | 93 source files, longest 239 lines, longest function 25, max complexity 10, 0 `any`, 0 clones, 0 lint warnings |
 | Security          | [SECURITY.md](SECURITY.md)                   | Signed sessions, Zod on every input and AI output, nonce CSP, deny-all rules, rate limits                      |
 | Efficiency        | [EFFICIENCY.md](EFFICIENCY.md)               | 1 AI call per action, SHA-256 keyed cache, lazy panels, inline SVG                                             |
-| Testing           | [TESTING.md](TESTING.md)                     | 194 unit tests (96.01% lines, 89.75% branches), 8 E2E tests, smoke, CI                                         |
+| Testing           | [TESTING.md](TESTING.md)                     | 212 unit tests (96.26% lines, 89.9% branches), 10 E2E tests, smoke, CI                                         |
 | Accessibility     | [ACCESSIBILITY.md](ACCESSIBILITY.md)         | WCAG 2.2 AA via axe: 0 violations at desktop, 320 px and Hindi                                                 |
 | Problem Alignment | [PROBLEM_ALIGNMENT.md](PROBLEM_ALIGNMENT.md) | Every requirement quoted and mapped to a UI location, files and a test                                         |
 

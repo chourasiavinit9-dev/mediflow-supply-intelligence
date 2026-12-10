@@ -19,7 +19,9 @@ MediFlow targets **WCAG 2.2 Level AA** and verifies compliance automatically wit
 ## Language, Twin Representations and RTL
 
 - The page subtree is rendered with `lang` set to the selected locale (`en` or `hi`), checked in [tests/e2e/mediflow.spec.ts](tests/e2e/mediflow.spec.ts).
-- Data visuals have text twins: the risk-mix SVG has an `aria-label` and printed counts, and the heatmap is a captioned table ([RiskHeatmapPanel.tsx](src/components/mediflow/RiskHeatmapPanel.tsx)).
+- Data visuals have text twins: the risk-mix SVG has an `aria-label` and printed counts, and the heatmap is a captioned table ([RiskHeatmapPanel.tsx](src/components/mediflow/RiskHeatmapPanel.tsx)). Each stockout alert's forecast chart is a `role="img"` SVG with an `aria-label` and an `aria-describedby` caption that states the arithmetic in words ([ForecastEvidenceChart.tsx](src/components/mediflow/ForecastEvidenceChart.tsx)).
+- The network inventory grid is a captioned table with row and column headers; every risk cell has an icon and the risk word, never colour alone ([NetworkInventoryPanel.tsx](src/components/mediflow/NetworkInventoryPanel.tsx)).
+- The Reject button stays disabled until a reason is typed; the note field has a visible label and an `aria-describedby` hint that says so ([ProposalCard.tsx](src/components/mediflow/ProposalCard.tsx)).
 - Both shipped languages are left-to-right. No RTL locale is implemented or tested.
 - Verification is automated only (axe plus Testing Library); no manual screen-reader audit has been done.
 - Hindi coverage is partial: the navigation, section titles, feature purpose and problem lines, and the how-it-works steps are translated. Data tables, checklists, badges, the worked-example card, the transfer form and the AI answer stay in English and carry `lang="en"`, so screen readers switch pronunciation inside the `lang="hi"` view (WCAG 3.1.2, checked in [languageOfParts.test.tsx](tests/languageOfParts.test.tsx)).

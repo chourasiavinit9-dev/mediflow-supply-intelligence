@@ -1,5 +1,5 @@
 // Uses @testing-library/react backed by react-dom to verify ARIA roles and landmarks.
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ExplainConsole } from '@/components/mediflow/ExplainConsole'
 import { HeroSection } from '@/components/mediflow/HeroSection'
@@ -9,6 +9,7 @@ import { UI_COPY } from '@/components/mediflow/copy'
 import { buildDemoActor } from '@/lib/auth/session'
 import { buildSeededDataset } from '@/lib/data/seedDataset'
 import type { DashboardSnapshot } from '@/lib/types'
+import { buildForecast } from './fixtures'
 
 function makeSnapshot(role: 'PHARMACIST' | 'SUPPLY_MANAGER' | 'APPROVER'): DashboardSnapshot {
   const data = buildSeededDataset()
@@ -102,6 +103,8 @@ describe('MediFlow accessible UI components', () => {
         facilities={snap.facilities}
         medicines={snap.medicines}
         proposals={snap.proposals.slice(0, 1)}
+        blocked={snap.blockedTransfers}
+        assessments={snap.expiryAssessments}
         isMutating={false}
         onDecide={vi.fn()}
         onCreate={vi.fn()}
@@ -117,6 +120,8 @@ describe('MediFlow accessible UI components', () => {
         facilities={snap.facilities}
         medicines={snap.medicines}
         proposals={snap.proposals.slice(0, 1)}
+        blocked={snap.blockedTransfers}
+        assessments={snap.expiryAssessments}
         isMutating={false}
         onDecide={vi.fn()}
         onCreate={vi.fn()}
@@ -137,8 +142,47 @@ describe('MediFlow accessible UI components', () => {
         onInspect={vi.fn()}
       />
     )
-    expect(screen.getByRole('table')).toBeInTheDocument()
-    expect(screen.getByText('CRITICAL')).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: /Predicted stockout dates/ })).toBeInTheDocument()
+    expect(screen.getAllByText('CRITICAL').length).toBeGreaterThan(0)
     expect(screen.getByRole('img', { name: /Risk mix:/i })).toBeInTheDocument()
+  })
+
+  it('lists alerts soonest first and a 14-day timeline for pairs that run out', () => {
+    const snap = makeSnapshot('SUPPLY_MANAGER')
+    snap.forecasts = [
+      buildForecast({
+        facilityId: 'FAC-C',
+        medicineId: 'MED-Y',
+        daysOfCover: 7.8,
+        riskLevel: 'HIGH',
+        currentStock: 15,
+      }),
+      ...snap.forecasts,
+      buildForecast({
+        facilityId: 'FAC-B',
+        medicineId: 'MED-Y',
+        daysOfCover: 4.7,
+        riskLevel: 'CRITICAL',
+        currentStock: 10,
+      }),
+    ]
+    render(
+      <RiskHeatmapPanel
+        title="Network Stockout Risk Heatmap"
+        facilities={snap.facilities}
+        medicines={snap.medicines}
+        forecasts={snap.forecasts}
+        onInspect={vi.fn()}
+      />
+    )
+    const alerts = within(screen.getByRole('list', { name: /Stockout alerts, soonest first/ }))
+    const days = alerts
+      .getAllByRole('listitem')
+      .map((item) => Number(/runs out in ([\d.]+) days/.exec(item.textContent ?? '')?.[1]))
+    expect(days.length).toBeGreaterThan(1)
+    expect(days).toEqual([...days].sort((a, b) => a - b))
+    const timeline = screen.getByRole('table', { name: /Projected units on hand/ })
+    expect(within(timeline).getAllByRole('columnheader')).toHaveLength(15)
+    expect(within(timeline).getAllByText('OUT').length).toBeGreaterThan(0)
   })
 })

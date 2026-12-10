@@ -9,7 +9,7 @@ import { PATCH as patchProposal } from '@/app/api/proposals/[id]/route'
 import { POST as postProposal } from '@/app/api/proposals/route'
 import { buildDemoActor, createSignedSessionToken } from '@/lib/auth/session'
 import { SECURITY_LIMITS } from '@/lib/constants'
-import { resetMemoryStoreForTest } from '@/lib/data/memoryStore'
+import { resetMemoryStore } from '@/lib/data/memoryStore'
 import { resetRateLimitsForTest } from '@/lib/security/rateLimit'
 import type { ActorRole } from '@/lib/types'
 
@@ -51,7 +51,7 @@ function makeRequest(params: {
 
 describe('MediFlow API routes security, workflow, and AI caching', () => {
   beforeEach(() => {
-    resetMemoryStoreForTest()
+    resetMemoryStore()
     resetRateLimitsForTest()
     generateContentMock.mockReset()
     getAdminAuthMock.mockReset()

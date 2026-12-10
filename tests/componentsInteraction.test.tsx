@@ -68,6 +68,8 @@ describe('ProposalsPanel interactions', () => {
     facilities: dataset.facilities,
     medicines: dataset.medicines,
     proposals: dataset.proposals.slice(0, 1),
+    blocked: [],
+    assessments: [],
     isMutating: false,
   }
 
@@ -135,9 +137,11 @@ describe('ProposalsPanel interactions', () => {
         onCreate={vi.fn()}
       />
     )
-    const checks = within(screen.getByRole('article')).getAllByRole('listitem')
+    const proposalId = baseProps.proposals[0]!.id
+    const checklist = screen.getByRole('list', { name: `Constraint checks for ${proposalId}` })
+    const checks = within(checklist).getAllByRole('listitem')
     expect(checks).toHaveLength(6)
-    expect(checks[0]).toHaveTextContent('Donor batch stock:')
+    expect(checks[0]).toHaveTextContent('PASS · Donor batch stock:')
   })
 })
 

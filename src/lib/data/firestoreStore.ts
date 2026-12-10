@@ -58,6 +58,11 @@ async function ensureSeededFirestore(): Promise<NetworkDataset> {
 }
 
 export const firestoreDataStore: SupplyDataStore = {
+  /** Persistent data is never wiped by a demo button. */
+  async resetDemoData(): Promise<boolean> {
+    return false
+  },
+
   async getDataset(): Promise<NetworkDataset> {
     return ensureSeededFirestore()
   },

@@ -10,7 +10,7 @@ import type {
   TransferProposal,
 } from '../types'
 
-export interface TransferFacts {
+interface TransferFacts {
   id: string
   donor: string
   quantity: number
@@ -22,7 +22,7 @@ export interface TransferFacts {
   rescuedAtRiskUnits: number
 }
 
-export interface ProcurementFacts {
+interface ProcurementFacts {
   orderQuantity: number
   orderDate: string
   leadTimeDays: number

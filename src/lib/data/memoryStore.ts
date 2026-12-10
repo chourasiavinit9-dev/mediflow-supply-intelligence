@@ -33,12 +33,18 @@ function cloneDataset(dataset: NetworkDataset): NetworkDataset {
   }
 }
 
-export function resetMemoryStoreForTest(): void {
+/** Drops proposals, audit entries, cached AI and edits so the next read rebuilds the seeded dataset. */
+export function resetMemoryStore(): void {
   memoryDataset = null
   aiCache.clear()
 }
 
 export const memoryDataStore: SupplyDataStore = {
+  async resetDemoData(): Promise<boolean> {
+    resetMemoryStore()
+    return true
+  },
+
   async getDataset(): Promise<NetworkDataset> {
     return cloneDataset(ensureDataset())
   },

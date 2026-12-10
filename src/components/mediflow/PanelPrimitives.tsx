@@ -48,6 +48,7 @@ export function PanelCard(params: {
   title: string
   spacingClass: string
   action?: ReactNode
+  intro?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -60,6 +61,7 @@ export function PanelCard(params: {
         <h2 className="text-2xl font-extrabold text-gray-950">{params.title}</h2>
         {params.action}
       </div>
+      {params.intro}
       {params.children}
     </section>
   )

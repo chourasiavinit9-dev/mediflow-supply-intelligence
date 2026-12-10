@@ -7,6 +7,7 @@ import type { ProposalCreateRequest } from '@/lib/schemas'
 import type { ActorRole, AiExplanationResult, DashboardSnapshot } from '@/lib/types'
 import { fetchAiExplanation, fetchDashboardSnapshot, postJson } from './apiClient'
 import type { LocaleCode } from './copy'
+import { useDemoScenario } from './useDemoScenario'
 
 type SetError = (message: string | null) => void
 type SetBusy = (isBusy: boolean) => void
@@ -61,7 +62,7 @@ function useMutationActions(refresh: RefreshSnapshot, setError: SetError, setBus
     (input: ProposalCreateRequest) => run('/api/proposals', input),
     [run]
   )
-  return { switchRole, decideProposal, createProposal, signInGoogle }
+  return { run, switchRole, decideProposal, createProposal, signInGoogle }
 }
 
 function useExplanationRequest(setError: SetError) {
@@ -115,12 +116,26 @@ function useSnapshot(initialSnapshot: DashboardSnapshot, hasCookie: boolean) {
   return { snapshot, refresh }
 }
 
+function useDemoLoader(run: RunMutation, explain: ReturnType<typeof useExplainState>) {
+  return useDemoScenario({
+    runMutation: run,
+    selectTarget: (medicineId, facilityId) => {
+      explain.setSelectedMedicine(medicineId)
+      explain.setSelectedFacility(facilityId)
+    },
+    explain: explain.requestExplanation,
+  })
+}
+
 export function useMediFlowState(initialSnapshot: DashboardSnapshot, hasCookie: boolean) {
   const { snapshot, refresh } = useSnapshot(initialSnapshot, hasCookie)
   const [locale, setLocale] = useState<LocaleCode>('en')
   const [motionPaused, setMotionPaused] = useState(false)
   const [isMutating, setIsMutating] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const { run, ...actions } = useMutationActions(refresh, setErrorMessage, setIsMutating)
+  const explainState = useExplainState(setErrorMessage)
+  const loadDemoScenario = useDemoLoader(run, explainState)
   return {
     snapshot,
     locale,
@@ -130,7 +145,8 @@ export function useMediFlowState(initialSnapshot: DashboardSnapshot, hasCookie: 
     isMutating,
     errorMessage,
     firebaseReady: isFirebaseClientEnabled(),
-    ...useMutationActions(refresh, setErrorMessage, setIsMutating),
-    ...useExplainState(setErrorMessage),
+    loadDemoScenario,
+    ...actions,
+    ...explainState,
   }
 }

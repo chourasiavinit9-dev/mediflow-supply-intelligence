@@ -1,33 +1,21 @@
-// Client shell orchestrating dynamic panels, bilingual UI copy, and accessible main landmark.
+// Client shell orchestrating the hero, scenario demo, five feature sections, and accessible main landmark.
 'use client'
 
-import dynamic from 'next/dynamic'
 import type { DashboardSnapshot } from '@/lib/types'
-import { UI_COPY, type UiCopy } from './copy'
+import { UI_COPY } from './copy'
 import { ExplainConsole } from './ExplainConsole'
-import { ExpiryInventoryPanel } from './ExpiryInventoryPanel'
+import {
+  ExpirySection,
+  featureIntroFor,
+  ProcurementSection,
+  RedistributionSection,
+  StockoutSection,
+  type ShellState,
+} from './FeatureSections'
 import { HeaderBar } from './HeaderBar'
+import { DemoScenarioPanel } from './DemoScenarioPanel'
 import { HeroSection } from './HeroSection'
-import { ProcurementAuditPanel } from './ProcurementAuditPanel'
 import { useMediFlowState } from './useMediFlowState'
-
-type ShellState = ReturnType<typeof useMediFlowState>
-
-function PanelLoading({ label }: { label: string }) {
-  return (
-    <p role="status" className="mb-6 rounded-3xl bg-white p-6 text-sm font-semibold">
-      {label}
-    </p>
-  )
-}
-
-const RiskHeatmapPanel = dynamic(() => import('./RiskHeatmapPanel'), {
-  loading: () => <PanelLoading label="Loading risk heatmap..." />,
-})
-
-const ProposalsPanel = dynamic(() => import('./ProposalsPanel'), {
-  loading: () => <PanelLoading label="Loading transfer proposals..." />,
-})
 
 function ErrorBanner({ message }: { message: string }) {
   return (
@@ -41,10 +29,11 @@ function ErrorBanner({ message }: { message: string }) {
   )
 }
 
-function ExplainSection({ state, copy }: { state: ShellState; copy: UiCopy }) {
+function ExplainSection({ state }: { state: ShellState }) {
   return (
     <ExplainConsole
-      copy={copy}
+      copy={UI_COPY[state.locale]}
+      intro={featureIntroFor(state, 'ai')}
       facilities={state.snapshot.facilities}
       medicines={state.snapshot.medicines}
       selectedFacility={state.selectedFacility}
@@ -60,74 +49,17 @@ function ExplainSection({ state, copy }: { state: ShellState; copy: UiCopy }) {
   )
 }
 
-function TopDashboardSections({ state }: { state: ShellState }) {
-  const copy = UI_COPY[state.locale]
+function HeroArea({ state }: { state: ShellState }) {
   return (
-    <>
-      {state.errorMessage ? <ErrorBanner message={state.errorMessage} /> : null}
-      <HeroSection
-        copy={copy}
-        locale={state.locale}
-        snapshot={state.snapshot}
-        isMutating={state.isMutating}
-        firebaseReady={state.firebaseReady}
-        onSwitchRole={state.switchRole}
-        onSignInGoogle={state.signInGoogle}
-      />
-      <ExplainSection state={state} copy={copy} />
-    </>
-  )
-}
-
-function PrimaryDataPanels({ state }: { state: ShellState }) {
-  const copy = UI_COPY[state.locale]
-  const inspect = (medicineId: string, facilityId: string) => {
-    state.setSelectedMedicine(medicineId)
-    state.setSelectedFacility(facilityId)
-    void state.requestExplanation(medicineId, facilityId)
-  }
-  return (
-    <>
-      <RiskHeatmapPanel
-        title={copy.heatmapTitle}
-        facilities={state.snapshot.facilities}
-        medicines={state.snapshot.medicines}
-        forecasts={state.snapshot.forecasts}
-        onInspect={inspect}
-      />
-      <ExpiryInventoryPanel
-        title={copy.expiryTitle}
-        facilities={state.snapshot.facilities}
-        medicines={state.snapshot.medicines}
-        assessments={state.snapshot.expiryAssessments}
-      />
-    </>
-  )
-}
-
-function ActionDataPanels({ state }: { state: ShellState }) {
-  const copy = UI_COPY[state.locale]
-  return (
-    <>
-      <ProposalsPanel
-        title={copy.proposalsTitle}
-        actorRole={state.snapshot.actor.role}
-        facilities={state.snapshot.facilities}
-        medicines={state.snapshot.medicines}
-        proposals={state.snapshot.proposals}
-        isMutating={state.isMutating}
-        onDecide={state.decideProposal}
-        onCreate={state.createProposal}
-      />
-      <ProcurementAuditPanel
-        procurementTitle={copy.procurementTitle}
-        auditTitle={copy.auditTitle}
-        facilities={state.snapshot.facilities}
-        medicines={state.snapshot.medicines}
-        procurementPlan={state.snapshot.procurementPlan}
-        auditLogs={state.snapshot.auditLogs}
-      />
-    </>
+    <HeroSection
+      copy={UI_COPY[state.locale]}
+      locale={state.locale}
+      snapshot={state.snapshot}
+      isMutating={state.isMutating}
+      firebaseReady={state.firebaseReady}
+      onSwitchRole={state.switchRole}
+      onSignInGoogle={state.signInGoogle}
+    />
   )
 }
 
@@ -143,6 +75,25 @@ function ShellHeader({ state }: { state: ShellState }) {
   )
 }
 
+function DashboardSections({ state }: { state: ShellState }) {
+  return (
+    <>
+      {state.errorMessage ? <ErrorBanner message={state.errorMessage} /> : null}
+      <HeroArea state={state} />
+      <DemoScenarioPanel
+        snapshot={state.snapshot}
+        isMutating={state.isMutating}
+        onLoad={state.loadDemoScenario}
+      />
+      <StockoutSection state={state} />
+      <ExpirySection state={state} />
+      <RedistributionSection state={state} />
+      <ProcurementSection state={state} />
+      <ExplainSection state={state} />
+    </>
+  )
+}
+
 export function MediFlowShell(params: { initialSnapshot: DashboardSnapshot; hasCookie: boolean }) {
   const state = useMediFlowState(params.initialSnapshot, params.hasCookie)
   const motionClass = state.motionPaused ? 'motion-paused' : ''
@@ -150,9 +101,7 @@ export function MediFlowShell(params: { initialSnapshot: DashboardSnapshot; hasC
     <div lang={state.locale} className={`mx-auto max-w-6xl px-4 py-6 sm:px-6 ${motionClass}`}>
       <ShellHeader state={state} />
       <main id="main-content" tabIndex={-1}>
-        <TopDashboardSections state={state} />
-        <PrimaryDataPanels state={state} />
-        <ActionDataPanels state={state} />
+        <DashboardSections state={state} />
       </main>
       <footer className="border-t border-black/10 pt-4 text-center text-xs font-semibold text-gray-700">
         MediFlow · Deterministic Supply Intelligence · Human Approval Required

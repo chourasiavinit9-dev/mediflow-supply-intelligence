@@ -23,6 +23,7 @@ type AuditEventType =
   | 'PROPOSAL_REJECTED'
   | 'AI_EXPLANATION_GENERATED'
   | 'DEMO_SESSION_ISSUED'
+  | 'DEMO_SCENARIO_LOADED'
 
 export interface Facility {
   id: string

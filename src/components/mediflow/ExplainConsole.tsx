@@ -2,12 +2,14 @@
 'use client'
 
 import { CheckCircle2, Sparkles } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { AiExplanationResult, Facility, Medicine } from '@/lib/types'
 import { SCENARIO_PRESETS, type UiCopy } from './copy'
 import { LabeledSelect } from './FormFields'
 
 interface ExplainConsoleProps {
   copy: UiCopy
+  intro?: ReactNode
   facilities: Facility[]
   medicines: Medicine[]
   selectedFacility: string
@@ -38,7 +40,7 @@ const CARD_CLASS = 'rounded-3xl bg-white p-6 shadow-sm ring-1 ring-black/5'
 
 function ExplanationBadges({ explanation }: { explanation: AiExplanationResult }) {
   const label =
-    explanation.source === 'gemini' ? `Gemini (${explanation.model})` : 'Rule-based fallback'
+    explanation.source === 'gemini' ? `AI · Gemini (${explanation.model})` : 'Rule-based fallback'
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="inline-flex items-center gap-1 rounded-full bg-gray-950 px-3 py-1 text-xs font-bold text-lime-300">
@@ -70,13 +72,28 @@ function ActionList({ actions }: { actions: string[] }) {
   )
 }
 
+function LabeledAnswer({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section aria-label={label} className="rounded-2xl bg-gray-50 p-3">
+      <h3 className="text-xs font-extrabold uppercase text-violet-900">{label}</h3>
+      <div className="mt-1 text-sm text-gray-900">{children}</div>
+    </section>
+  )
+}
+
 function ExplanationBody({ explanation }: { explanation: AiExplanationResult }) {
   return (
     <div className="space-y-2">
       <ExplanationBadges explanation={explanation} />
       <p className="text-sm font-bold text-gray-950">{explanation.summary}</p>
-      <p className="text-sm text-gray-800">{explanation.whyShortage}</p>
-      <ActionList actions={explanation.recommendedActions} />
+      <LabeledAnswer label="Why a shortage may occur">{explanation.whyShortage}</LabeledAnswer>
+      <LabeledAnswer label="Which facilities are affected">
+        {explanation.affectedFacilities.join('; ')}
+      </LabeledAnswer>
+      <LabeledAnswer label="Which action reduces the risk">
+        <ActionList actions={explanation.recommendedActions} />
+        <p className="mt-2 font-semibold">Expected effect: {explanation.expectedEffect}</p>
+      </LabeledAnswer>
     </div>
   )
 }
@@ -208,6 +225,7 @@ function ExplainActionCard(props: ExplainConsoleProps) {
   return (
     <div className="rounded-3xl bg-[#6d28d9] p-6 text-white shadow-sm lg:col-span-7">
       <h2 className="text-2xl font-extrabold">{props.copy.explainTitle}</h2>
+      <div className="text-gray-950">{props.intro}</div>
       <p className="mt-1 text-sm text-violet-100">{props.copy.explainSubtitle}</p>
       <ExplainFormFields {...props} />
       <button
@@ -235,7 +253,11 @@ export function ExplainConsole(props: ExplainConsoleProps) {
     props.onExplain(medicineId, facilityId, question)
   }
   return (
-    <section aria-label="AI Decision Intelligence" className="mb-6 grid gap-5 lg:grid-cols-12">
+    <section
+      id="ai"
+      aria-label="AI Decision Intelligence"
+      className="mb-6 grid gap-5 lg:grid-cols-12"
+    >
       <ExplainActionCard {...props} />
       <div className="flex flex-col gap-5 lg:col-span-5">
         <ScenarioPresetsCard copy={props.copy} onPick={pickPreset} />

@@ -6,7 +6,7 @@ import { PATCH as patchProposal } from '@/app/api/proposals/[id]/route'
 import { POST as postProposal } from '@/app/api/proposals/route'
 import { buildDemoActor, createSignedSessionToken } from '@/lib/auth/session'
 import { GEMINI_MODELS, SECURITY_LIMITS } from '@/lib/constants'
-import { memoryDataStore, resetMemoryStoreForTest } from '@/lib/data/memoryStore'
+import { memoryDataStore, resetMemoryStore } from '@/lib/data/memoryStore'
 import { resetRateLimitsForTest } from '@/lib/security/rateLimit'
 import type { ActorRole } from '@/lib/types'
 
@@ -62,7 +62,7 @@ const EXPLAIN_X_AT_A = { medicineId: 'MED-X', recipientFacilityId: 'FAC-A' }
 
 describe('API hardening', () => {
   beforeEach(() => {
-    resetMemoryStoreForTest()
+    resetMemoryStore()
     resetRateLimitsForTest()
     generateContentMock.mockReset()
     delete process.env.GEMINI_API_KEY
@@ -191,7 +191,7 @@ describe('API hardening', () => {
 
 describe('Gemini integration behaviour', () => {
   beforeEach(() => {
-    resetMemoryStoreForTest()
+    resetMemoryStore()
     resetRateLimitsForTest()
     generateContentMock.mockReset()
     process.env.GEMINI_API_KEY = 'test-only-placeholder-key'

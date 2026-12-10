@@ -55,6 +55,7 @@ export const StoredAuditLogSchema: z.ZodType<AuditLogEntry> = z.object({
     'PROPOSAL_REJECTED',
     'AI_EXPLANATION_GENERATED',
     'DEMO_SESSION_ISSUED',
+    'DEMO_SCENARIO_LOADED',
   ]),
   actorUid: z.string(),
   actorName: z.string(),

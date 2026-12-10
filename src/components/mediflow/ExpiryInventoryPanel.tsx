@@ -1,7 +1,7 @@
 // Facility inventory filter and FEFO batch expiry risk intelligence panel.
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { BatchExpiryAssessment, Facility, Medicine } from '@/lib/types'
 import { ExpiryActionBadge } from './badges'
 import { LabeledSelect, type SelectOption } from './FormFields'
@@ -10,12 +10,22 @@ import { DataTable, PanelCard } from './PanelPrimitives'
 
 interface ExpiryInventoryPanelProps {
   title: string
+  intro?: ReactNode
   facilities: Facility[]
   medicines: Medicine[]
   assessments: BatchExpiryAssessment[]
 }
 
-const EXPIRY_COLS = ['Batch', 'Facility', 'Medicine', 'Units', 'Expiry', 'At-risk', 'Action']
+const EXPIRY_COLS = [
+  'Batch',
+  'Facility',
+  'Medicine',
+  'Units',
+  'Expiry',
+  'Used before expiry',
+  'At-risk',
+  'Action',
+]
 const ALL_FACILITIES = 'ALL'
 const CELL = 'px-3 py-2.5 text-xs'
 const FILTER_CLASS =
@@ -40,6 +50,7 @@ function ExpiryRow(params: ExpiryRowProps) {
       <td className={`${CELL} text-gray-700`}>
         {item.expiryDate} ({item.daysToExpiry}d)
       </td>
+      <td className={`${CELL} text-gray-800`}>{item.projectedConsumedBeforeExpiry}</td>
       <td className={`${CELL} font-bold text-rose-900`}>{item.atRiskUnits}</td>
       <td className="px-3 py-2.5">
         <ExpiryActionBadge action={item.action} />
@@ -68,7 +79,7 @@ function ExpiryTable(props: ExpiryInventoryPanelProps & { facilityFilter: string
       label="Batch expiry table"
       caption="FEFO batch expiry risk and recommended actions"
       columns={EXPIRY_COLS}
-      minWidthClass="min-w-[640px]"
+      minWidthClass="min-w-[720px]"
     >
       {selectVisibleBatches(props.assessments, props.facilityFilter).map((item) => (
         <ExpiryRow
@@ -95,7 +106,13 @@ export function ExpiryInventoryPanel(props: ExpiryInventoryPanelProps) {
     />
   )
   return (
-    <PanelCard id="expiry" title={props.title} spacingClass="mb-6" action={filter}>
+    <PanelCard
+      id="expiry"
+      title={props.title}
+      intro={props.intro}
+      spacingClass="mb-6"
+      action={filter}
+    >
       <ExpiryTable {...props} facilityFilter={facilityFilter} />
     </PanelCard>
   )

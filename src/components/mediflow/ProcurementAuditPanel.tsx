@@ -1,6 +1,7 @@
 // Procurement plan table (with transfer-first recommendations) and append-only audit log.
 'use client'
 
+import type { ReactNode } from 'react'
 import { SECURITY_LIMITS } from '@/lib/constants'
 import type { AuditLogEntry, Facility, Medicine, ProcurementPlanItem } from '@/lib/types'
 import { buildNameLookup, nameOf } from './nameLookup'
@@ -8,6 +9,7 @@ import { DataTable, PanelCard } from './PanelPrimitives'
 
 interface ProcurementAuditPanelProps {
   procurementTitle: string
+  procurementIntro?: ReactNode
   auditTitle: string
   facilities: Facility[]
   medicines: Medicine[]
@@ -15,7 +17,15 @@ interface ProcurementAuditPanelProps {
   auditLogs: AuditLogEntry[]
 }
 
-const PROC_COLS = ['Facility', 'Medicine', 'Order Qty', 'Order Date', 'Strategy', 'Reason']
+const PROC_COLS = [
+  'Facility',
+  'Medicine',
+  'Formula inputs',
+  'Order Qty',
+  'Order Date',
+  'Strategy',
+  'Reason',
+]
 const AUDIT_COLS = ['Event', 'Verified Actor', 'Role', 'Summary', 'Timestamp']
 const CELL = 'px-3 py-2.5 text-xs'
 const TIMESTAMP_CHARS = 19
@@ -35,6 +45,40 @@ interface ProcurementRowProps {
   medicineName: string
 }
 
+function FormulaInputs({ item }: { item: ProcurementPlanItem }) {
+  const trend = item.demandTrend.toLowerCase()
+  return (
+    <dl className="grid min-w-[220px] grid-cols-2 gap-x-3 gap-y-0.5">
+      <dt>Consumption trend</dt>
+      <dd className="font-bold">
+        {item.effectiveDailyDemand}/day, {trend}
+      </dd>
+      <dt>Available stock</dt>
+      <dd className="font-bold">{item.currentStock}</dd>
+      <dt>Expected demand over {item.supplierLeadTimeDays}d lead time</dt>
+      <dd className="font-bold">{item.expectedDemandDuringLeadUnits}</dd>
+      <dt>Safety stock</dt>
+      <dd className="font-bold">{item.safetyStockUnits}</dd>
+      <dt>Reorder point</dt>
+      <dd className="font-bold">{item.reorderPointUnits}</dd>
+      <dt>Supplier cost</dt>
+      <dd className="font-bold">${item.purchaseCostUsd}</dd>
+      {item.transferCostUsd === null ? null : <TransferCostRows item={item} />}
+    </dl>
+  )
+}
+
+function TransferCostRows({ item }: { item: ProcurementPlanItem }) {
+  return (
+    <>
+      <dt>Transfer cost</dt>
+      <dd className="font-bold">${item.transferCostUsd}</dd>
+      <dt>Transfer arrives in</dt>
+      <dd className="font-bold">{item.transferTransitHours}h</dd>
+    </>
+  )
+}
+
 function ProcurementRow(params: ProcurementRowProps) {
   const { item } = params
   return (
@@ -43,6 +87,9 @@ function ProcurementRow(params: ProcurementRowProps) {
         {params.facilityName}
       </th>
       <td className={`${CELL} font-semibold text-gray-900`}>{params.medicineName}</td>
+      <td className={`${CELL} text-gray-800`}>
+        <FormulaInputs item={item} />
+      </td>
       <td className={`${CELL} font-bold text-gray-950`}>{item.recommendedOrderQty}</td>
       <td className={`${CELL} text-gray-800`}>{item.recommendedOrderDate}</td>
       <td className={`${CELL} font-bold`}>
@@ -69,25 +116,36 @@ function AuditRow({ log }: { log: AuditLogEntry }) {
   )
 }
 
-function ProcurementSection(props: ProcurementAuditPanelProps) {
+function ProcurementTable(props: ProcurementAuditPanelProps) {
   const names = buildNameLookup(props.facilities, props.medicines)
   return (
-    <PanelCard id="procurement" title={props.procurementTitle} spacingClass="mb-6">
-      <DataTable
-        label="Procurement plan table"
-        caption="Recommended supplier reorders and transfer-first alternatives"
-        columns={PROC_COLS}
-        minWidthClass="min-w-[600px]"
-      >
-        {props.procurementPlan.map((item) => (
-          <ProcurementRow
-            key={`${item.facilityId}:${item.medicineId}`}
-            item={item}
-            facilityName={nameOf(names.facilities, item.facilityId)}
-            medicineName={nameOf(names.medicines, item.medicineId)}
-          />
-        ))}
-      </DataTable>
+    <DataTable
+      label="Procurement plan table"
+      caption="Recommended supplier reorders and transfer-first alternatives"
+      columns={PROC_COLS}
+      minWidthClass="min-w-[900px]"
+    >
+      {props.procurementPlan.map((item) => (
+        <ProcurementRow
+          key={`${item.facilityId}:${item.medicineId}`}
+          item={item}
+          facilityName={nameOf(names.facilities, item.facilityId)}
+          medicineName={nameOf(names.medicines, item.medicineId)}
+        />
+      ))}
+    </DataTable>
+  )
+}
+
+function ProcurementSection(props: ProcurementAuditPanelProps) {
+  return (
+    <PanelCard
+      id="procurement"
+      title={props.procurementTitle}
+      intro={props.procurementIntro}
+      spacingClass="mb-6"
+    >
+      <ProcurementTable {...props} />
     </PanelCard>
   )
 }

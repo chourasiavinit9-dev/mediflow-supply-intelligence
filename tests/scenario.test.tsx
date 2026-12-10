@@ -1,0 +1,169 @@
+// Verifies the A/B/C worked example and per-feature sections against the real seeded engine output.
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { BlockedTransfers } from '@/components/mediflow/BlockedTransfers'
+import { DemoScenarioPanel } from '@/components/mediflow/DemoScenarioPanel'
+import { ExplainConsole } from '@/components/mediflow/ExplainConsole'
+import { ProcurementAuditPanel } from '@/components/mediflow/ProcurementAuditPanel'
+import { UI_COPY } from '@/components/mediflow/copy'
+import { FEATURE_COPY } from '@/components/mediflow/featureCopy'
+import { buildFeatureStats } from '@/components/mediflow/featureStats'
+import { buildScenarioFindings } from '@/components/mediflow/scenarioSummary'
+import { buildDemoActor } from '@/lib/auth/session'
+import { resetMemoryStore } from '@/lib/data/memoryStore'
+import { getDashboardSnapshot } from '@/lib/services/supplyService'
+import type { DashboardSnapshot } from '@/lib/types'
+
+vi.mock('@/lib/firebase/admin', () => ({
+  getAdminAuth: async () => null,
+  getAdminFirestore: async () => null,
+  isFirebaseAdminConfigured: () => false,
+}))
+
+let snapshot: DashboardSnapshot
+
+beforeAll(async () => {
+  resetMemoryStore()
+  snapshot = await getDashboardSnapshot(buildDemoActor('SUPPLY_MANAGER'))
+})
+
+describe('worked example Facilities A, B and C', () => {
+  it('shows the exact seeded stock table', () => {
+    render(<DemoScenarioPanel snapshot={snapshot} isMutating={false} onLoad={vi.fn()} />)
+    const table = screen.getByRole('table', { name: /Units on hand per facility/ })
+    const rowOf = (name: RegExp) =>
+      within(within(table).getByRole('row', { name }))
+        .getAllByRole('cell')
+        .map((c) => c.textContent)
+    expect(rowOf(/Facility A/)).toEqual(['5', '80', '20'])
+    expect(rowOf(/Facility B/)).toEqual(['100', '10', '15'])
+    expect(rowOf(/Facility C/)).toEqual(['20', '15', '120'])
+  })
+
+  it('states the stockout, expiry and transfer findings from the engine', () => {
+    const findings = buildScenarioFindings(snapshot)
+    expect(findings.stockout).toMatch(
+      /^Facility A runs out of Medicine X .* in about 4 days \(predicted 2026-12-14\)\.$/
+    )
+    expect(findings.expiry).toMatch(/^Facility B has 30 units of Medicine X .* at risk of expiring/)
+    expect(findings.transfer).toMatch(
+      /move 22 units of Medicine X .* from Facility B to Facility A/
+    )
+    expect(findings.transfer).toContain(
+      'Pending an authorised approver; never executed automatically'
+    )
+  })
+
+  it('names the recipients and donor for every medicine', () => {
+    const { medicineLines } = buildScenarioFindings(snapshot)
+    expect(medicineLines).toEqual([
+      expect.stringMatching(/^Medicine X .*: short at Facility A; donor Facility B\.$/),
+      expect.stringMatching(
+        /^Medicine Y .*: short at Facility B and Facility C; donor Facility A\.$/
+      ),
+      expect.stringMatching(
+        /^Medicine Z .*: short at Facility B and Facility A; donor Facility C\.$/
+      ),
+    ])
+  })
+
+  it('loads the scenario with one click', () => {
+    const onLoad = vi.fn()
+    render(<DemoScenarioPanel snapshot={snapshot} isMutating={false} onLoad={onLoad} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Load demo scenario' }))
+    expect(onLoad).toHaveBeenCalledOnce()
+  })
+})
+
+describe('feature sections', () => {
+  it('gives each of the five features a title, one-sentence purpose and a problem with numbers', () => {
+    const features = FEATURE_COPY.en.features
+    const texts = Object.values(features).map((build) => build(buildFeatureStats(snapshot)))
+    expect(texts.map((t) => t.title)).toEqual([
+      'Predictive Stockout Intelligence',
+      'Medicine Expiry Intelligence',
+      'Smart Resource Redistribution',
+      'Intelligent Procurement Planning',
+      'AI Decision Intelligence',
+    ])
+    texts.forEach((text) => expect(text.purpose.endsWith('.')).toBe(true))
+    expect(texts[0]!.problem).toMatch(/\d+ critical and \d+ high/)
+    expect(texts[1]!.problem).toMatch(/\d+ units across \d+ batches/)
+  })
+
+  it('shows procurement formula inputs and the transfer-first statement', () => {
+    render(
+      <ProcurementAuditPanel
+        procurementTitle="Plan"
+        auditTitle="Audit"
+        facilities={snapshot.facilities}
+        medicines={snapshot.medicines}
+        procurementPlan={snapshot.procurementPlan}
+        auditLogs={snapshot.auditLogs}
+      />
+    )
+    const table = screen.getByRole('table', { name: /Recommended supplier reorders/ })
+    for (const label of ['Consumption trend', 'Available stock', 'Safety stock', 'Reorder point']) {
+      expect(within(table).getAllByText(label).length).toBeGreaterThan(0)
+    }
+    expect(
+      within(table).getAllByText(/Expected demand over \d+d lead time/).length
+    ).toBeGreaterThan(0)
+    expect(within(table).getAllByText('Transfer first').length).toBeGreaterThan(0)
+    expect(
+      within(table).getAllByText(/Transfer .* arrives in \d+h versus a \d+d supplier lead time/)
+        .length
+    ).toBeGreaterThan(0)
+  })
+
+  it('lists rejected transfer candidates with the failing check', () => {
+    render(
+      <BlockedTransfers
+        blocked={snapshot.blockedTransfers}
+        facilities={snapshot.facilities}
+        medicines={snapshot.medicines}
+      />
+    )
+    expect(screen.getByRole('heading', { name: 'Rejected candidates (blocked)' })).toBeVisible()
+    expect(screen.getAllByText(/^FAIL ·/).length).toBeGreaterThan(0)
+  })
+})
+
+describe('AI answer layout', () => {
+  it('labels the three questions and the AI source', () => {
+    render(
+      <ExplainConsole
+        copy={UI_COPY.en}
+        facilities={snapshot.facilities}
+        medicines={snapshot.medicines}
+        selectedFacility="FAC-A"
+        selectedMedicine="MED-X"
+        focusQuestion=""
+        isLoadingAi={false}
+        explanation={{
+          source: 'gemini',
+          model: 'gemini-3.5-flash-lite',
+          cached: false,
+          summary: 'Facility A holds 5 units.',
+          whyShortage: 'Demand is 1.2 units/day.',
+          affectedFacilities: ['Facility A (short)'],
+          recommendedActions: ['Request the transfer.'],
+          expectedEffect: 'Cover rises to 22.5 days.',
+          generatedAt: '2026-12-10T00:00:00.000Z',
+        }}
+        onSelectFacility={vi.fn()}
+        onSelectMedicine={vi.fn()}
+        onChangeQuestion={vi.fn()}
+        onExplain={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('region', { name: 'Why a shortage may occur' })).toHaveTextContent(
+      '1.2 units/day'
+    )
+    expect(screen.getByRole('region', { name: 'Which facilities are affected' })).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Which action reduces the risk' })).toHaveTextContent(
+      '22.5 days'
+    )
+    expect(screen.getByText(/AI · Gemini/)).toBeVisible()
+  })
+})

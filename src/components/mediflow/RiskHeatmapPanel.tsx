@@ -1,13 +1,17 @@
 // Lazy-loaded risk heatmap table and inline SVG risk distribution chart.
 'use client'
 
+import type { ReactNode } from 'react'
 import type { Facility, Medicine, RiskLevel, StockForecast } from '@/lib/types'
 import { RiskBadge } from './badges'
 import { buildNameLookup, nameOf } from './nameLookup'
 import { DataTable, PanelCard } from './PanelPrimitives'
+import { RiskTimeline } from './RiskTimeline'
+import { StockoutAlerts } from './StockoutAlerts'
 
 interface RiskHeatmapPanelProps {
   title: string
+  intro?: ReactNode
   facilities: Facility[]
   medicines: Medicine[]
   forecasts: StockForecast[]
@@ -138,8 +142,11 @@ function HeatmapTable(props: RiskHeatmapPanelProps) {
 
 export default function RiskHeatmapPanel(props: RiskHeatmapPanelProps) {
   return (
-    <PanelCard id="heatmap" title={props.title} spacingClass="mb-6">
+    <PanelCard id="stockout" title={props.title} intro={props.intro} spacingClass="mb-6">
       <RiskSummarySvg forecasts={props.forecasts} />
+      <StockoutAlerts {...props} />
+      <RiskTimeline {...props} />
+      <h3 className="mt-6 text-base font-extrabold text-gray-950">Risk by facility and medicine</h3>
       <HeatmapTable {...props} />
     </PanelCard>
   )

@@ -2,13 +2,15 @@
 import 'server-only'
 import type { Firestore } from 'firebase-admin/firestore'
 import { getAdminFirestore } from '../firebase/admin'
-import type { AiExplanationResult, AuditLogEntry, BatchRecord, TransferProposal } from '../types'
-import {
-  buildSeededDataset,
-  type CachedAiRecord,
-  type NetworkDataset,
-  type SupplyDataStore,
-} from './storeTypes'
+import type {
+  AiExplanationResult,
+  AuditLogEntry,
+  BatchRecord,
+  NetworkDataset,
+  TransferProposal,
+} from '../types'
+import { buildSeededDataset } from './seedDataset'
+import type { CachedAiRecord, SupplyDataStore } from './storeTypes'
 
 async function writeSeedBatch(db: Firestore, base: NetworkDataset): Promise<void> {
   const batch = db.batch()

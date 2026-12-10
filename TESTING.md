@@ -1,24 +1,34 @@
 # Testing & Verification Guide
 
+Verbatim output of every command below is in [test-results.txt](test-results.txt) (captured from real runs).
+
 ## Commands
 
-- `npm test` — Vitest unit, engine, policy, API route, and React Testing Library component tests (`28` cases across `5` files).
-- `npm run test:e2e` — Playwright Chromium E2E suite (`3` specs: WCAG 2.2 AA `@axe-core/playwright` scans at desktop & `320px`, A/B/C proposal approval happy path, and Gemini failure + bilingual/motion controls).
-- `npm run smoke` — Boots `next start`, checks HTML, CSP/`X-Frame-Options` headers, `401` unauthenticated guard, demo session minting, and `/api/explain`.
-- `npm run score` — Runs [scripts/score-check.mjs](scripts/score-check.mjs) across all six judged dimensions.
+- `npm test` / `npm run test:coverage` — Vitest (jsdom): `139` tests in `14` files. Coverage (v8) over `src/lib`, `src/app/api` and `src/components`: statements `93.8%`, branches `84.17%`, functions `93.88%`, lines `95.86%`. [vitest.config.mts](vitest.config.mts) fails the run below `90 / 80 / 90 / 92` (statements / branches / functions / lines).
+- `npm run test:e2e` — Playwright Chromium, `5` tests (see below), run against `next start` in memory mode.
+- `npm run smoke` — Boots the production build; checks HTML, CSP and `X-Frame-Options` headers, the `401` guard, demo session minting and `/api/explain`.
+- `npm run score` — [scripts/score-check.mjs](scripts/score-check.mjs): lint, typecheck, build, tests, E2E and static checks across the six judged dimensions (`Gate: 0 failing, 0 warnings` at the time of capture).
 
 ## Suite Map
 
-- [tests/schemas.test.ts](tests/schemas.test.ts) — Zod valid/invalid payloads and same-facility guard (`7` tests).
-- [tests/engine.test.ts](tests/engine.test.ts) — 90-day A/B/C scenario, FEFO expiry, zero consumption, expired batches, donor safety cover cutoff, procurement fallback (`5` tests).
-- [tests/decisionPolicy.test.ts](tests/decisionPolicy.test.ts) — Role RBAC, rejection anti-repeat state hash, prompt sanitization (`3` tests).
-- [tests/routes.test.ts](tests/routes.test.ts) — `401`/`403`/`400`/`200`/`201`/`409` routes, approval batch transfer + audit log, 503 model failover, hash cache hit, rule-based fallback (`9` tests).
-- [tests/components.test.tsx](tests/components.test.tsx) — Landmarks, `aria-live="polite"`, `role="note"`, approver vs requester UI, semantic tables (`4` tests).
-- [tests/e2e/mediflow.spec.ts](tests/e2e/mediflow.spec.ts) — Real Chromium E2E + `@axe-core/playwright` zero-violation checks (`3` tests).
+| File                                                                                                                     | Covers                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [schemas.test.ts](tests/schemas.test.ts)                                                                                 | Zod valid/invalid/edge payloads, same-facility guard                                                                                                                                                                                                             |
+| [engine.test.ts](tests/engine.test.ts), [engineEdgeCases.test.ts](tests/engineEdgeCases.test.ts)                         | A/B/C scenario, every risk-tier boundary, EWMA recency, weekday clamps, FEFO ordering and actions, zero consumption, expired batches, essential vs standard safety reserve, procurement transfer-first vs supplier, seed reproducibility, state-hash sensitivity |
+| [transferMatcher.test.ts](tests/transferMatcher.test.ts)                                                                 | Each constraint (stock, expiry after arrival, donor safety cover, route and cold chain), capacity cap, FEFO batch choice, donor ranking, expiry-rescue scoring                                                                                                   |
+| [decisionPolicy.test.ts](tests/decisionPolicy.test.ts)                                                                   | Role access, rejected-repeat guard                                                                                                                                                                                                                               |
+| [session.test.ts](tests/session.test.ts)                                                                                 | Token round-trip, tampered role, invalid actor shape, expiry, malformed tokens, constant-secret forgery, secret rotation and minimum length                                                                                                                      |
+| [csp.test.ts](tests/csp.test.ts)                                                                                         | Nonce binding, no inline scripts, framing and plugin blocks, dev-only eval                                                                                                                                                                                       |
+| [sanitize.test.ts](tests/sanitize.test.ts)                                                                               | Prompt/note sanitising and caps, sliding-window rate limiter                                                                                                                                                                                                     |
+| [utilities.test.ts](tests/utilities.test.ts)                                                                             | Date maths, hash vectors, rounding, typed errors                                                                                                                                                                                                                 |
+| [routes.test.ts](tests/routes.test.ts), [routesSecurity.test.ts](tests/routesSecurity.test.ts)                           | Every route: `200/201`, `400`, `401`, `403`, `404`, `409`, `413`, `429`, generic `500`; approval moves stock and writes audit; one Gemini call per action; model failover; invalid AI output; cache hit and invalidation; pharmacist facility scoping            |
+| [components.test.tsx](tests/components.test.tsx), [componentsInteraction.test.tsx](tests/componentsInteraction.test.tsx) | Landmarks, `aria-live`, `aria-pressed`, labelled inputs, table captions and scopes, icon plus text status, role-specific controls, English and Hindi                                                                                                             |
+| [clientState.test.tsx](tests/clientState.test.tsx)                                                                       | API client error handling (including non-JSON bodies) and the state hook                                                                                                                                                                                         |
+| [tests/e2e/mediflow.spec.ts](tests/e2e/mediflow.spec.ts)                                                                 | `@axe-core/playwright` (WCAG 2.2 AA tags) at desktop and 320 px; A/B/C happy path with Approver; Gemini failure shown as an alert, EN/HI and motion pause; skip link first and pharmacist sees no approve control; axe in Hindi with motion paused               |
 
-## What Is Not Covered Here
+## What Is Not Covered
 
-- Live Google Gemini calls inside automated CI (Vitest mocks `@google/genai` for deterministic offline testing; live `gemini-3.5-flash-lite` structured generation and cache-hit verification passed against both `.env.local` and the Vercel production deployment).
-- Live Firebase Auth popup sign-in and interactive Google OAuth consent in Chromium (Firebase project `mediflow-supply-2026`, Standard `(default)` Firestore in `asia-south1`, deny-all [firestore.rules](firestore.rules), and Google Sign-In authorized domains are provisioned and verified via live Admin SDK seeding and `POST /api/auth/firebase`; automated Vitest and Playwright runs use `MEDIFLOW_STORAGE_MODE=memory` so CI and tests stay credential-free and never mutate live Firestore state).
-
-See [test-results.txt](test-results.txt) for verbatim captured command outputs.
+- Live Gemini calls: `@google/genai` is mocked in Vitest, and the E2E run has no API key so it exercises the real rule-based fallback path. No live-model test is part of the suite.
+- Live Firebase sign-in: `verifyIdToken` is mocked; Firestore is not exercised (tests use memory mode, and `firestoreStore.ts` and `src/lib/firebase/**` are excluded from coverage).
+- Screen-reader testing by a human and real devices. Accessibility is machine-checked with axe plus Testing Library assertions.
+- Load and multi-instance behaviour (rate limiter and AI cache are per instance).

@@ -1,12 +1,14 @@
 // In-memory data store adapter for credential-free local and judge runs.
 import 'server-only'
-import type { AiExplanationResult, AuditLogEntry, BatchRecord, TransferProposal } from '../types'
-import {
-  buildSeededDataset,
-  type CachedAiRecord,
-  type NetworkDataset,
-  type SupplyDataStore,
-} from './storeTypes'
+import type {
+  AiExplanationResult,
+  AuditLogEntry,
+  BatchRecord,
+  NetworkDataset,
+  TransferProposal,
+} from '../types'
+import { buildSeededDataset } from './seedDataset'
+import type { CachedAiRecord, SupplyDataStore } from './storeTypes'
 
 let memoryDataset: NetworkDataset | null = null
 const aiCache = new Map<string, CachedAiRecord>()

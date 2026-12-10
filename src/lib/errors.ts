@@ -30,3 +30,7 @@ export function notFoundError(message = 'Requested resource was not found'): App
 export function conflictError(message = 'Proposal state prevents this transition'): AppError {
   return new AppError(API_ERRORS.CONFLICT, 409, message)
 }
+
+export function payloadTooLargeError(): AppError {
+  return new AppError(API_ERRORS.PAYLOAD_TOO_LARGE, 413, 'Request payload too large')
+}

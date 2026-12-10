@@ -7,7 +7,7 @@ import ProposalsPanel from '@/components/mediflow/ProposalsPanel'
 import RiskHeatmapPanel from '@/components/mediflow/RiskHeatmapPanel'
 import { UI_COPY } from '@/components/mediflow/copy'
 import { buildDemoActor } from '@/lib/auth/session'
-import { buildSeededDataset } from '@/lib/data/storeTypes'
+import { buildSeededDataset } from '@/lib/data/seedDataset'
 import type { DashboardSnapshot } from '@/lib/types'
 
 function makeSnapshot(role: 'PHARMACIST' | 'SUPPLY_MANAGER' | 'APPROVER'): DashboardSnapshot {

@@ -2,10 +2,7 @@
 import { FORECAST_CONFIG } from '../constants'
 import type { DailyConsumption } from '../types'
 import { getUtcWeekday } from './dateUtils'
-
-function roundTwo(value: number): number {
-  return Math.round(value * 100) / 100
-}
+import { roundToHundredth } from './rounding'
 
 export function computeEwmaDemand(series: DailyConsumption[]): number {
   if (series.length === 0) return 0
@@ -15,7 +12,7 @@ export function computeEwmaDemand(series: DailyConsumption[]): number {
     const units = sorted[idx]?.units ?? 0
     ewma = FORECAST_CONFIG.EWMA_ALPHA * units + (1 - FORECAST_CONFIG.EWMA_ALPHA) * ewma
   }
-  return roundTwo(ewma)
+  return roundToHundredth(ewma)
 }
 
 export function computeWeekdayFactor(series: DailyConsumption[], targetWeekday: number): number {
@@ -25,7 +22,10 @@ export function computeWeekdayFactor(series: DailyConsumption[], targetWeekday: 
   const dayPoints = series.filter((item) => item.weekday === targetWeekday)
   if (dayPoints.length === 0) return 1
   const dayMean = dayPoints.reduce((sum, item) => sum + item.units, 0) / dayPoints.length
-  return Math.min(1.35, Math.max(0.75, roundTwo(dayMean / totalMean)))
+  return Math.min(
+    FORECAST_CONFIG.WEEKDAY_FACTOR_MAX,
+    Math.max(FORECAST_CONFIG.WEEKDAY_FACTOR_MIN, roundToHundredth(dayMean / totalMean))
+  )
 }
 
 export interface DemandEstimate {
@@ -42,13 +42,14 @@ export function estimateDailyDemand(
   if (series.length === 0) {
     return { averageDailyDemand: 0, ewmaDailyDemand: 0, weekdayFactor: 1, effectiveDailyDemand: 0 }
   }
-  const averageDailyDemand = roundTwo(
+  const averageDailyDemand = roundToHundredth(
     series.reduce((sum, item) => sum + item.units, 0) / series.length
   )
   const ewmaDailyDemand = computeEwmaDemand(series)
   const weekdayFactor = computeWeekdayFactor(series, getUtcWeekday(referenceDate))
   const adjusted =
     ewmaDailyDemand * (1 + FORECAST_CONFIG.WEEKDAY_TREND_WEIGHT * (weekdayFactor - 1))
-  const effectiveDailyDemand = adjusted < FORECAST_CONFIG.MIN_DAILY_DEMAND ? 0 : roundTwo(adjusted)
+  const effectiveDailyDemand =
+    adjusted < FORECAST_CONFIG.MIN_DAILY_DEMAND ? 0 : roundToHundredth(adjusted)
   return { averageDailyDemand, ewmaDailyDemand, weekdayFactor, effectiveDailyDemand }
 }

@@ -3,6 +3,7 @@ import { RISK_THRESHOLDS } from '../constants'
 import type { BatchRecord, DailyConsumption, Medicine, RiskLevel, StockForecast } from '../types'
 import { addDaysIso, diffDaysIso } from './dateUtils'
 import { estimateDailyDemand } from './forecast'
+import { roundToTenth } from './rounding'
 
 export function classifyStockoutRisk(daysOfCover: number | null, isEssential: boolean): RiskLevel {
   if (daysOfCover === null) return 'LOW'
@@ -36,7 +37,7 @@ export function computeStockForecast(params: {
   const currentStock = sumActiveStock(params.batches, params.referenceDate)
   const demand = estimateDailyDemand(params.history, params.referenceDate)
   const daily = demand.effectiveDailyDemand
-  const daysOfCover = daily > 0 ? Math.round((currentStock / daily) * 10) / 10 : null
+  const daysOfCover = daily > 0 ? roundToTenth(currentStock / daily) : null
   const predictedStockoutDate =
     daysOfCover === null ? null : addDaysIso(params.referenceDate, Math.floor(daysOfCover))
   const riskLevel = classifyStockoutRisk(daysOfCover, params.medicine.isEssential)

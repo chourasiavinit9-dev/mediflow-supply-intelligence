@@ -6,7 +6,7 @@ import {
   canViewFacility,
   computePairStateHash,
   filterRejectedWithoutStateChange,
-  isValidProposalTransition,
+  isDecidableProposal,
 } from '@/lib/engine/decisionPolicy'
 import { createSimulatedNetworkSeed } from '@/lib/engine/simulatedData'
 import { sanitizePromptInput } from '@/lib/security/sanitize'
@@ -39,8 +39,8 @@ describe('Decision policy and security sanitization', () => {
     expect(canRequestTransfer(APPROVER)).toBe(false)
     expect(canDecideProposal(PHARMACIST)).toBe(false)
     expect(canDecideProposal(APPROVER)).toBe(true)
-    expect(isValidProposalTransition('PENDING', 'APPROVED')).toBe(true)
-    expect(isValidProposalTransition('REJECTED', 'APPROVED')).toBe(false)
+    expect(isDecidableProposal('PENDING')).toBe(true)
+    expect(isDecidableProposal('REJECTED')).toBe(false)
   })
 
   it('prevents re-proposing a rejected transfer until inventory state changes', () => {

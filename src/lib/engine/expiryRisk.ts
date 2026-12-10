@@ -2,6 +2,7 @@
 import { EXPIRY_THRESHOLDS } from '../constants'
 import type { BatchExpiryAssessment, BatchRecord, ExpiryAction } from '../types'
 import { diffDaysIso } from './dateUtils'
+import { roundToTenth } from './rounding'
 
 function classifyExpiryAction(daysToExpiry: number, atRiskUnits: number): ExpiryAction {
   if (daysToExpiry <= 0) return 'EXPIRED_DISPOSE'
@@ -32,6 +33,15 @@ function buildAssessment(
   }
 }
 
+function assessExpiredBatch(batch: BatchRecord, daysToExpiry: number): BatchExpiryAssessment {
+  return buildAssessment(batch, {
+    daysToExpiry,
+    projectedConsumedBeforeExpiry: 0,
+    atRiskUnits: batch.quantity,
+    action: 'EXPIRED_DISPOSE',
+  })
+}
+
 function assessSingleBatch(
   batch: BatchRecord,
   dailyDemand: number,
@@ -40,25 +50,20 @@ function assessSingleBatch(
 ): { assessment: BatchExpiryAssessment; nextConsumed: number } {
   const daysToExpiry = diffDaysIso(batch.expiryDate, referenceDate)
   if (daysToExpiry <= 0) {
-    const expired = buildAssessment(batch, {
-      daysToExpiry,
-      projectedConsumedBeforeExpiry: 0,
-      atRiskUnits: batch.quantity,
-      action: 'EXPIRED_DISPOSE',
-    })
-    return { assessment: expired, nextConsumed: consumedBeforeBatch }
+    return {
+      assessment: assessExpiredBatch(batch, daysToExpiry),
+      nextConsumed: consumedBeforeBatch,
+    }
   }
   const capacity = Math.max(0, daysToExpiry * dailyDemand - consumedBeforeBatch)
-  const projected = Math.min(batch.quantity, Math.round(capacity * 10) / 10)
+  const projected = Math.min(batch.quantity, roundToTenth(capacity))
   const atRiskUnits = Math.max(0, Math.round(batch.quantity - projected))
   const action = classifyExpiryAction(daysToExpiry, atRiskUnits)
-  const assessment = buildAssessment(batch, {
-    daysToExpiry,
-    projectedConsumedBeforeExpiry: projected,
-    atRiskUnits,
-    action,
-  })
-  return { assessment, nextConsumed: consumedBeforeBatch + projected }
+  const metrics = { daysToExpiry, projectedConsumedBeforeExpiry: projected, atRiskUnits, action }
+  return {
+    assessment: buildAssessment(batch, metrics),
+    nextConsumed: consumedBeforeBatch + projected,
+  }
 }
 
 export function assessFacilityMedicineExpiry(params: {

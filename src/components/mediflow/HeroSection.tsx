@@ -15,6 +15,13 @@ interface HeroSectionProps {
   onSignInGoogle: () => void
 }
 
+type RoleBarProps = Pick<
+  HeroSectionProps,
+  'snapshot' | 'isMutating' | 'firebaseReady' | 'onSwitchRole' | 'onSignInGoogle'
+>
+
+const HISTORY_PILL = '90-day history'
+
 function StarburstMark() {
   return (
     <svg viewBox="0 0 64 64" className="h-12 w-12 shrink-0 text-violet-700" aria-hidden="true">
@@ -26,32 +33,40 @@ function StarburstMark() {
   )
 }
 
-function RoleButtons(
-  props: Pick<
-    HeroSectionProps,
-    'snapshot' | 'isMutating' | 'firebaseReady' | 'onSwitchRole' | 'onSignInGoogle'
-  >
-) {
+function RoleButton(params: {
+  option: (typeof ROLE_OPTIONS)[number]
+  isActive: boolean
+  disabled: boolean
+  onSelect: (role: ActorRole) => void
+}) {
+  const tone = params.isActive
+    ? 'bg-violet-700 text-white'
+    : 'bg-lime-300 text-gray-950 hover:bg-lime-400'
+  return (
+    <button
+      type="button"
+      disabled={params.disabled}
+      onClick={() => params.onSelect(params.option.role)}
+      aria-pressed={params.isActive}
+      className={`min-h-[44px] rounded-full px-4 py-2 text-xs font-bold ${tone}`}
+    >
+      {params.option.label} · {params.option.badge}
+    </button>
+  )
+}
+
+function RoleButtons(props: RoleBarProps) {
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Demo role switcher">
-      {ROLE_OPTIONS.map((opt) => {
-        const active = props.snapshot.actor.role === opt.role
-        const cls = active
-          ? 'bg-violet-700 text-white'
-          : 'bg-lime-300 text-gray-950 hover:bg-lime-400'
-        return (
-          <button
-            key={opt.role}
-            type="button"
-            disabled={props.isMutating}
-            onClick={() => props.onSwitchRole(opt.role)}
-            aria-pressed={active}
-            className={`min-h-[44px] rounded-full px-4 py-2 text-xs font-bold ${cls}`}
-          >
-            {opt.label} · {opt.badge}
-          </button>
-        )
-      })}
+      {ROLE_OPTIONS.map((option) => (
+        <RoleButton
+          key={option.role}
+          option={option}
+          isActive={props.snapshot.actor.role === option.role}
+          disabled={props.isMutating}
+          onSelect={props.onSwitchRole}
+        />
+      ))}
       {props.firebaseReady ? (
         <button
           type="button"
@@ -65,12 +80,7 @@ function RoleButtons(
   )
 }
 
-function RoleSwitcherBar(
-  props: Pick<
-    HeroSectionProps,
-    'snapshot' | 'isMutating' | 'firebaseReady' | 'onSwitchRole' | 'onSignInGoogle'
-  >
-) {
+function RoleSwitcherBar(props: RoleBarProps) {
   return (
     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5">
       <div>
@@ -84,62 +94,59 @@ function RoleSwitcherBar(
   )
 }
 
-function HeroMainCard({
-  copy,
-  criticalCount,
-  pendingCount,
-}: {
-  copy: UiCopy
-  criticalCount: number
-  pendingCount: number
-}) {
+function HeroMainCard(params: { copy: UiCopy; criticalCount: number; pendingCount: number }) {
   return (
     <div className="flex flex-col justify-between rounded-3xl bg-[#c8fa1e] p-7 text-gray-950 shadow-sm lg:col-span-7">
       <div className="flex items-start justify-between gap-4">
-        <h1 className="text-4xl font-black tracking-tight sm:text-5xl">{copy.brand}</h1>
+        <h1 className="text-4xl font-black tracking-tight sm:text-5xl">{params.copy.brand}</h1>
         <StarburstMark />
       </div>
-      <p className="mt-3 text-base font-bold sm:text-lg">{copy.tagline}</p>
+      <p className="mt-3 text-base font-bold sm:text-lg">{params.copy.tagline}</p>
       <p className="mt-3 text-sm font-semibold text-gray-900">
-        {criticalCount} critical shortages · {pendingCount} pending proposals
+        {params.criticalCount} critical shortages · {params.pendingCount} pending proposals
       </p>
     </div>
   )
 }
 
-function WhatIsCard({
-  copy,
-  facilityCount,
-  medicineCount,
-}: {
-  copy: UiCopy
-  facilityCount: number
-  medicineCount: number
-}) {
-  const pills = [`${facilityCount} facilities`, `${medicineCount} medicines`, '90-day history']
+function StatPills({ labels }: { labels: string[] }) {
   return (
-    <div className="flex flex-col justify-between rounded-3xl bg-[#6d28d9] p-7 text-white shadow-sm lg:col-span-5">
-      <div>
-        <h2 className="text-2xl font-extrabold">{copy.whatIsTitle}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-violet-100">{copy.whatIsBody}</p>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {pills.map((label) => (
-          <span
-            key={label}
-            className="rounded-full bg-violet-900/70 px-3.5 py-1.5 text-xs font-bold"
-          >
-            {label}
-          </span>
-        ))}
-      </div>
+    <div className="mt-4 flex flex-wrap gap-2">
+      {labels.map((label) => (
+        <span key={label} className="rounded-full bg-violet-900/70 px-3.5 py-1.5 text-xs font-bold">
+          {label}
+        </span>
+      ))}
     </div>
   )
 }
 
+function WhatIsCard(params: { copy: UiCopy; facilityCount: number; medicineCount: number }) {
+  const pills = [
+    `${params.facilityCount} facilities`,
+    `${params.medicineCount} medicines`,
+    HISTORY_PILL,
+  ]
+  return (
+    <div className="flex flex-col justify-between rounded-3xl bg-[#6d28d9] p-7 text-white shadow-sm lg:col-span-5">
+      <div>
+        <h2 className="text-2xl font-extrabold">{params.copy.whatIsTitle}</h2>
+        <p className="mt-2 text-sm leading-relaxed text-violet-100">{params.copy.whatIsBody}</p>
+      </div>
+      <StatPills labels={pills} />
+    </div>
+  )
+}
+
+function summarizeOverview(snapshot: DashboardSnapshot) {
+  return {
+    criticalCount: snapshot.forecasts.filter((f) => f.riskLevel === 'CRITICAL').length,
+    pendingCount: snapshot.proposals.filter((p) => p.status === 'PENDING').length,
+  }
+}
+
 export function HeroSection(props: HeroSectionProps) {
-  const criticalCount = props.snapshot.forecasts.filter((f) => f.riskLevel === 'CRITICAL').length
-  const pendingCount = props.snapshot.proposals.filter((p) => p.status === 'PENDING').length
+  const { criticalCount, pendingCount } = summarizeOverview(props.snapshot)
   return (
     <section id="overview" aria-label="Overview" className="mb-6">
       <div className="grid gap-5 lg:grid-cols-12">
@@ -150,13 +157,7 @@ export function HeroSection(props: HeroSectionProps) {
           medicineCount={props.snapshot.medicines.length}
         />
       </div>
-      <RoleSwitcherBar
-        snapshot={props.snapshot}
-        isMutating={props.isMutating}
-        firebaseReady={props.firebaseReady}
-        onSwitchRole={props.onSwitchRole}
-        onSignInGoogle={props.onSignInGoogle}
-      />
+      <RoleSwitcherBar {...props} />
       <p
         role="note"
         className="mt-3 rounded-2xl bg-white/90 px-4 py-2.5 text-xs font-semibold text-gray-800 ring-1 ring-black/5"

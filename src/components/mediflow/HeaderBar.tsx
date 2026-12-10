@@ -11,24 +11,18 @@ interface HeaderBarProps {
   onToggleMotion: () => void
 }
 
-function LocaleBtn({
-  active,
-  label,
-  onClick,
-}: {
-  active: boolean
-  label: string
-  onClick: () => void
-}) {
-  const cls = active ? 'bg-violet-700 text-white' : 'text-gray-900'
+const PILL_BASE = 'min-h-[44px] rounded-full font-semibold shadow-sm ring-1 ring-black/10'
+
+function LocaleButton(params: { isActive: boolean; label: string; onClick: () => void }) {
+  const tone = params.isActive ? 'bg-violet-700 text-white' : 'text-gray-900'
   return (
     <button
       type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`min-h-[44px] rounded-full px-4 text-sm font-bold ${cls}`}
+      onClick={params.onClick}
+      aria-pressed={params.isActive}
+      className={`min-h-[44px] rounded-full px-4 text-sm font-bold ${tone}`}
     >
-      {label}
+      {params.label}
     </button>
   )
 }
@@ -49,33 +43,41 @@ function NavLinks({ nav }: { nav: UiCopy['nav'] }) {
   )
 }
 
-export function HeaderBar({
-  copy,
-  locale,
-  onLocaleChange,
-  motionPaused,
-  onToggleMotion,
-}: HeaderBarProps) {
+function LocaleSwitcher(params: Pick<HeaderBarProps, 'locale' | 'onLocaleChange'>) {
+  return (
+    <div
+      className="inline-flex items-center rounded-full bg-white p-1 shadow-sm ring-1 ring-black/10"
+      role="group"
+      aria-label="Language"
+    >
+      <LocaleButton
+        isActive={params.locale === 'en'}
+        label="EN"
+        onClick={() => params.onLocaleChange('en')}
+      />
+      <LocaleButton
+        isActive={params.locale === 'hi'}
+        label="हिन्दी"
+        onClick={() => params.onLocaleChange('hi')}
+      />
+    </div>
+  )
+}
+
+export function HeaderBar(props: HeaderBarProps) {
   return (
     <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <div className="text-xl font-extrabold tracking-tight text-gray-950">{copy.brand}</div>
-      <NavLinks nav={copy.nav} />
+      <div className="text-xl font-extrabold tracking-tight text-gray-950">{props.copy.brand}</div>
+      <NavLinks nav={props.copy.nav} />
       <div className="flex flex-wrap items-center gap-2">
-        <div
-          className="inline-flex items-center rounded-full bg-white p-1 shadow-sm ring-1 ring-black/10"
-          role="group"
-          aria-label="Language"
-        >
-          <LocaleBtn active={locale === 'en'} label="EN" onClick={() => onLocaleChange('en')} />
-          <LocaleBtn active={locale === 'hi'} label="हिन्दी" onClick={() => onLocaleChange('hi')} />
-        </div>
+        <LocaleSwitcher locale={props.locale} onLocaleChange={props.onLocaleChange} />
         <button
           type="button"
-          onClick={onToggleMotion}
-          aria-pressed={motionPaused}
-          className="min-h-[44px] rounded-full bg-white px-4 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-black/10 hover:bg-gray-100"
+          onClick={props.onToggleMotion}
+          aria-pressed={props.motionPaused}
+          className={`${PILL_BASE} bg-white px-4 py-2 text-sm text-gray-900 hover:bg-gray-100`}
         >
-          {motionPaused ? copy.resumeMotion : copy.pauseMotion}
+          {props.motionPaused ? props.copy.resumeMotion : props.copy.pauseMotion}
         </button>
       </div>
     </header>

@@ -45,6 +45,28 @@ export function computePairStateHash(params: {
   return fnv1a32(`${relevantBatches.join('|')}#${recentHistoryCount}`)
 }
 
+interface ProposalPair {
+  donorFacilityId: string
+  recipientFacilityId: string
+  medicineId: string
+}
+
+/** True when this exact pair was already rejected under the same inventory/consumption state. */
+export function hasRejectedRepeat(
+  existingProposals: TransferProposal[],
+  pair: ProposalPair,
+  pairHash: string
+): boolean {
+  return existingProposals.some(
+    (existing) =>
+      existing.donorFacilityId === pair.donorFacilityId &&
+      existing.recipientFacilityId === pair.recipientFacilityId &&
+      existing.medicineId === pair.medicineId &&
+      existing.status === 'REJECTED' &&
+      existing.stateHash === pairHash
+  )
+}
+
 export function filterRejectedWithoutStateChange(
   candidates: CandidateProposal[],
   existingProposals: TransferProposal[],
@@ -52,29 +74,11 @@ export function filterRejectedWithoutStateChange(
   history: DailyConsumption[]
 ): CandidateProposal[] {
   return candidates.filter((candidate) => {
-    const pairHash = computePairStateHash({
-      donorFacilityId: candidate.donorFacilityId,
-      recipientFacilityId: candidate.recipientFacilityId,
-      medicineId: candidate.medicineId,
-      batches,
-      history,
-    })
-    const blocked = existingProposals.some(
-      (existing) =>
-        existing.donorFacilityId === candidate.donorFacilityId &&
-        existing.recipientFacilityId === candidate.recipientFacilityId &&
-        existing.medicineId === candidate.medicineId &&
-        existing.status === 'REJECTED' &&
-        existing.stateHash === pairHash
-    )
-    return !blocked
+    const pairHash = computePairStateHash({ ...candidate, batches, history })
+    return !hasRejectedRepeat(existingProposals, candidate, pairHash)
   })
 }
 
-export function isValidProposalTransition(
-  currentStatus: ProposalStatus,
-  nextStatus: 'APPROVED' | 'REJECTED'
-): boolean {
-  if (currentStatus !== 'PENDING') return false
-  return nextStatus === 'APPROVED' || nextStatus === 'REJECTED'
+export function isDecidableProposal(currentStatus: ProposalStatus): boolean {
+  return currentStatus === 'PENDING'
 }

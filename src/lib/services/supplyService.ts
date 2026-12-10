@@ -3,47 +3,31 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { SIMULATION_REFERENCE_DATE } from '../constants'
 import { getSupplyStore } from '../data/store'
-import type { NetworkDataset } from '../data/storeTypes'
 import {
   canDecideProposal,
   canRequestTransfer,
   computePairStateHash,
-  isValidProposalTransition,
+  hasRejectedRepeat,
+  isDecidableProposal,
 } from '../engine/decisionPolicy'
+import { runDeterministicEngine, type EngineRunResult } from '../engine/networkEngine'
 import { matchTransfers, type CandidateProposal } from '../engine/transferMatcher'
 import { conflictError, forbiddenError, notFoundError } from '../errors'
 import type { ProposalCreateRequest, ProposalDecisionRequest } from '../schemas'
 import { sanitizeNoteInput } from '../security/sanitize'
 import type {
-  AuditLogEntry,
   BatchRecord,
   DashboardSnapshot,
+  NetworkDataset,
   TransferProposal,
   VerifiedActor,
 } from '../types'
-import { runDeterministicEngine, scopeSnapshotForActor, type EngineRunResult } from './engineRunner'
+import { buildAuditEntry } from './auditEntry'
+import { scopeSnapshotForActor } from './snapshotScope'
 
 export async function getDashboardSnapshot(actor: VerifiedActor): Promise<DashboardSnapshot> {
   const dataset = await getSupplyStore().getDataset()
   return scopeSnapshotForActor(actor, dataset, runDeterministicEngine(dataset))
-}
-
-function buildAuditEntry(params: {
-  actor: VerifiedActor
-  eventType: AuditLogEntry['eventType']
-  targetId: string
-  summary: string
-}): AuditLogEntry {
-  return {
-    id: `AUD-${randomUUID().slice(0, 8)}`,
-    eventType: params.eventType,
-    actorUid: params.actor.uid,
-    actorName: params.actor.name,
-    actorRole: params.actor.role,
-    targetId: params.targetId,
-    summary: params.summary,
-    timestamp: new Date().toISOString(),
-  }
 }
 
 function findMatchingCandidate(
@@ -100,6 +84,15 @@ function buildNewProposal(
   }
 }
 
+function buildProposalCreatedAudit(actor: VerifiedActor, proposal: TransferProposal) {
+  return buildAuditEntry({
+    actor,
+    eventType: 'PROPOSAL_CREATED',
+    targetId: proposal.id,
+    summary: `${proposal.donorFacilityId} -> ${proposal.recipientFacilityId} (${proposal.quantity} units ${proposal.medicineId})`,
+  })
+}
+
 export async function createTransferProposal(
   actor: VerifiedActor,
   input: ProposalCreateRequest
@@ -109,34 +102,34 @@ export async function createTransferProposal(
   const dataset = await store.getDataset()
   const candidate = findMatchingCandidate(dataset, runDeterministicEngine(dataset), input)
   const pairHash = computePairStateHash({
-    donorFacilityId: input.donorFacilityId,
-    recipientFacilityId: input.recipientFacilityId,
-    medicineId: input.medicineId,
+    ...input,
     batches: dataset.batches,
     history: dataset.consumptionHistory,
   })
-  const blocked = dataset.proposals.some(
-    (p) =>
-      p.donorFacilityId === input.donorFacilityId &&
-      p.recipientFacilityId === input.recipientFacilityId &&
-      p.medicineId === input.medicineId &&
-      p.status === 'REJECTED' &&
-      p.stateHash === pairHash
-  )
-  if (blocked) {
+  if (hasRejectedRepeat(dataset.proposals, input, pairHash)) {
     throw conflictError('Rejected proposal cannot be re-proposed without an inventory state change')
   }
   const proposal = buildNewProposal(actor, candidate, pairHash, input)
   await store.saveProposal(proposal)
-  await store.appendAuditLog(
-    buildAuditEntry({
-      actor,
-      eventType: 'PROPOSAL_CREATED',
-      targetId: proposal.id,
-      summary: `${proposal.donorFacilityId} -> ${proposal.recipientFacilityId} (${proposal.quantity} units ${proposal.medicineId})`,
-    })
-  )
+  await store.appendAuditLog(buildProposalCreatedAudit(actor, proposal))
   return proposal
+}
+
+interface DecisionPayload {
+  updated: TransferProposal
+  newBatch?: BatchRecord
+  updatedDonorBatchQty?: number
+}
+
+function buildTransferredBatch(existing: TransferProposal, donorBatch: BatchRecord): BatchRecord {
+  return {
+    id: `BAT-TRF-${existing.id}`,
+    facilityId: existing.recipientFacilityId,
+    medicineId: existing.medicineId,
+    quantity: existing.quantity,
+    expiryDate: donorBatch.expiryDate,
+    lotNumber: `${donorBatch.lotNumber}-TRF`,
+  }
 }
 
 function prepareDecisionPayload(
@@ -144,8 +137,9 @@ function prepareDecisionPayload(
   existing: TransferProposal,
   donorBatch: BatchRecord | undefined,
   input: ProposalDecisionRequest
-) {
-  if (input.decision === 'APPROVED' && (!donorBatch || donorBatch.quantity < existing.quantity)) {
+): DecisionPayload {
+  const isApproval = input.decision === 'APPROVED'
+  if (isApproval && (!donorBatch || donorBatch.quantity < existing.quantity)) {
     throw conflictError('Donor batch no longer holds sufficient stock')
   }
   const updated: TransferProposal = {
@@ -155,22 +149,24 @@ function prepareDecisionPayload(
     decidedAt: new Date().toISOString(),
     decisionNote: sanitizeNoteInput(input.note),
   }
-  const isApproved = input.decision === 'APPROVED' && donorBatch
-  const newBatch: BatchRecord | undefined = isApproved
-    ? {
-        id: `BAT-TRF-${existing.id}`,
-        facilityId: existing.recipientFacilityId,
-        medicineId: existing.medicineId,
-        quantity: existing.quantity,
-        expiryDate: donorBatch.expiryDate,
-        lotNumber: `${donorBatch.lotNumber}-TRF`,
-      }
-    : undefined
+  if (!isApproval || !donorBatch) return { updated }
   return {
     updated,
-    newBatch,
-    updatedDonorBatchQty: isApproved ? donorBatch.quantity - existing.quantity : undefined,
+    newBatch: buildTransferredBatch(existing, donorBatch),
+    updatedDonorBatchQty: donorBatch.quantity - existing.quantity,
   }
+}
+
+function findDecidableProposal(
+  proposals: TransferProposal[],
+  proposalId: string
+): TransferProposal {
+  const existing = proposals.find((p) => p.id === proposalId)
+  if (!existing) throw notFoundError('Transfer proposal not found')
+  if (!isDecidableProposal(existing.status)) {
+    throw conflictError('Proposal has already been decided')
+  }
+  return existing
 }
 
 export async function decideTransferProposal(
@@ -183,24 +179,16 @@ export async function decideTransferProposal(
   }
   const store = getSupplyStore()
   const dataset = await store.getDataset()
-  const existing = dataset.proposals.find((p) => p.id === proposalId)
-  if (!existing) throw notFoundError('Transfer proposal not found')
-  if (!isValidProposalTransition(existing.status, input.decision)) {
-    throw conflictError('Proposal has already been decided')
-  }
-  const payload = prepareDecisionPayload(
-    actor,
-    existing,
-    dataset.batches.find((b) => b.id === existing.batchId),
-    input
-  )
+  const existing = findDecidableProposal(dataset.proposals, proposalId)
+  const donorBatch = dataset.batches.find((b) => b.id === existing.batchId)
+  const payload = prepareDecisionPayload(actor, existing, donorBatch, input)
   await store.applyProposalDecision({ proposal: payload.updated, ...payload })
   await store.appendAuditLog(
     buildAuditEntry({
       actor,
       eventType: input.decision === 'APPROVED' ? 'PROPOSAL_APPROVED' : 'PROPOSAL_REJECTED',
       targetId: payload.updated.id,
-      summary: `${input.decision}: ${payload.updated.donorFacilityId} -> ${payload.updated.recipientFacilityId} (${payload.updated.quantity} units)`,
+      summary: `${input.decision}: ${existing.donorFacilityId} -> ${existing.recipientFacilityId} (${existing.quantity} units)`,
     })
   )
   return payload.updated

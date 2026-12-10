@@ -1,5 +1,5 @@
 // Pure constraint-checked cross-facility transfer matcher and proposal ranker.
-import { EXPIRY_THRESHOLDS, PROPOSAL_SCORING } from '../constants'
+import { EXPIRY_THRESHOLDS, FORECAST_CONFIG, PROPOSAL_SCORING } from '../constants'
 import type {
   BatchExpiryAssessment,
   BatchRecord,
@@ -10,7 +10,10 @@ import type {
   TransportRoute,
 } from '../types'
 import { diffDaysIso } from './dateUtils'
+import { roundToTenth } from './rounding'
 import { getSafetyThresholdDays } from './surplus'
+
+const HOURS_PER_DAY = 24
 
 export interface CandidateProposal {
   donorFacilityId: string
@@ -27,157 +30,16 @@ export interface CandidateProposal {
   distanceKm: number
 }
 
-function findBestTransferBatch(params: {
-  batches: BatchRecord[]
-  medicineId: string
-  facilityId: string
-  transitDays: number
-  referenceDate: string
-}): BatchRecord | null {
-  return (
-    params.batches
-      .filter(
-        (b) =>
-          b.facilityId === params.facilityId && b.medicineId === params.medicineId && b.quantity > 0
-      )
-      .filter((b) => diffDaysIso(b.expiryDate, params.referenceDate) - params.transitDays > 0)
-      .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate))[0] ?? null
-  )
-}
-
-function buildConstraintChecks(params: {
-  quantity: number
-  batchQty: number
-  expiryAfterArrivalDays: number
-  donorCoverAfterDays: number
+interface CandidateMetrics {
   safetyDays: number
-  route: TransportRoute
-  requiresColdChain: boolean
-}): ConstraintCheck[] {
-  const coldOk = !params.requiresColdChain || params.route.supportsColdChain
-  const transportOk =
-    params.route.isAvailable && coldOk && params.quantity <= params.route.maxBatchUnits
-  const minShelf = EXPIRY_THRESHOLDS.MIN_POST_ARRIVAL_SHELF_LIFE_DAYS
-  return [
-    {
-      code: 'STOCK_AVAILABLE',
-      label: 'Donor batch stock',
-      passed: params.quantity > 0 && params.batchQty >= params.quantity,
-      detail: `${params.quantity} / ${params.batchQty} units available`,
-    },
-    {
-      code: 'EXPIRY_AFTER_ARRIVAL',
-      label: 'Shelf life after arrival',
-      passed: params.expiryAfterArrivalDays >= minShelf,
-      detail: `${params.expiryAfterArrivalDays.toFixed(1)}d remaining`,
-    },
-    {
-      code: 'DONOR_SAFETY_COVER',
-      label: 'Donor post-transfer cover',
-      passed: params.donorCoverAfterDays >= params.safetyDays,
-      detail: `${params.donorCoverAfterDays.toFixed(1)}d (min ${params.safetyDays}d)`,
-    },
-    {
-      code: 'TRANSPORT_CAPACITY',
-      label: 'Route & cold-chain capacity',
-      passed: transportOk,
-      detail: `${params.route.distanceKm}km, ${params.route.transitHours}h, cap ${params.route.maxBatchUnits}`,
-    },
-  ]
-}
-
-function scoreCandidate(params: {
-  quantity: number
   needed: number
-  atRiskUnits: number
+  quantity: number
   donorCoverAfterDays: number
-  safetyDays: number
-  distanceKm: number
-  isEssential: boolean
-}): number {
-  const fill = params.needed > 0 ? Math.min(1, params.quantity / params.needed) : 0
-  const rescue = params.atRiskUnits > 0 ? Math.min(1, params.quantity / params.atRiskUnits) : 0.35
-  const cover = Math.min(1, Math.max(0, (params.donorCoverAfterDays - params.safetyDays) / 25))
-  const dist = Math.max(0, 1 - params.distanceKm / PROPOSAL_SCORING.MAX_DISTANCE_KM)
-  const raw =
-    fill * PROPOSAL_SCORING.QUANTITY_WEIGHT +
-    rescue * PROPOSAL_SCORING.EXPIRY_RESCUE_WEIGHT +
-    cover * PROPOSAL_SCORING.DONOR_COVER_WEIGHT +
-    dist * PROPOSAL_SCORING.TRANSPORT_WEIGHT +
-    (params.isEssential ? PROPOSAL_SCORING.ESSENTIAL_BONUS : 0)
-  return Math.min(100, Math.round(raw))
+  recipientCoverAfterDays: number
+  expiryAfterArrivalDays: number
 }
 
-function computeCoverDays(stockUnits: number, dailyDemand: number): number {
-  return dailyDemand <= 0 ? 999 : Math.round((stockUnits / dailyDemand) * 10) / 10
-}
-
-function computeCandidateMetrics(params: {
-  donor: SurplusAssessment
-  recipient: StockForecast
-  donorForecast: StockForecast
-  medicine: Medicine
-  route: TransportRoute
-  batch: BatchRecord
-  referenceDate: string
-}) {
-  const safetyDays = getSafetyThresholdDays(params.medicine.isEssential)
-  const target = Math.ceil((safetyDays + 12) * params.recipient.effectiveDailyDemand)
-  const needed = Math.max(0, target - params.recipient.currentStock)
-  const quantity = Math.min(
-    needed,
-    params.donor.transferableUnits,
-    params.batch.quantity,
-    params.route.maxBatchUnits
-  )
-  const donorCoverAfterDays = computeCoverDays(
-    params.donorForecast.currentStock - quantity,
-    params.donorForecast.effectiveDailyDemand
-  )
-  const recipientCoverAfterDays = computeCoverDays(
-    params.recipient.currentStock + quantity,
-    params.recipient.effectiveDailyDemand
-  )
-  const rawShelf =
-    diffDaysIso(params.batch.expiryDate, params.referenceDate) - params.route.transitHours / 24
-  return {
-    safetyDays,
-    needed,
-    quantity,
-    donorCoverAfterDays,
-    recipientCoverAfterDays,
-    expiryAfterArrivalDays: Math.round(rawShelf * 10) / 10,
-  }
-}
-
-function buildProposalResult(params: {
-  donor: SurplusAssessment
-  recipient: StockForecast
-  medicine: Medicine
-  batch: BatchRecord
-  route: TransportRoute
-  metrics: ReturnType<typeof computeCandidateMetrics>
-  constraints: ConstraintCheck[]
-  score: number
-}): CandidateProposal {
-  const { metrics: m } = params
-  return {
-    donorFacilityId: params.donor.facilityId,
-    recipientFacilityId: params.recipient.facilityId,
-    medicineId: params.medicine.id,
-    batchId: params.batch.id,
-    quantity: m.quantity,
-    score: params.score,
-    constraints: params.constraints,
-    donorCoverAfterDays: m.donorCoverAfterDays,
-    recipientCoverAfterDays: m.recipientCoverAfterDays,
-    expiryAfterArrivalDays: m.expiryAfterArrivalDays,
-    transitHours: params.route.transitHours,
-    distanceKm: params.route.distanceKm,
-  }
-}
-
-function evaluatePair(params: {
+interface PairInput {
   donor: SurplusAssessment
   recipient: StockForecast
   donorForecast: StockForecast
@@ -186,63 +48,215 @@ function evaluatePair(params: {
   batches: BatchRecord[]
   expiryMap: Map<string, BatchExpiryAssessment>
   referenceDate: string
-}): CandidateProposal | null {
-  const batch = findBestTransferBatch({
-    batches: params.batches,
-    medicineId: params.medicine.id,
-    facilityId: params.donor.facilityId,
-    transitDays: params.route.transitHours / 24,
-    referenceDate: params.referenceDate,
-  })
-  if (!batch) return null
-  const metrics = computeCandidateMetrics({ ...params, batch })
-  if (metrics.quantity <= 0) return null
-  const constraints = buildConstraintChecks({
-    ...metrics,
-    batchQty: batch.quantity,
-    route: params.route,
-    requiresColdChain: params.medicine.requiresColdChain,
-  })
-  if (!constraints.every((item) => item.passed)) return null
-  const atRiskUnits = params.expiryMap.get(batch.id)?.atRiskUnits ?? 0
-  const score = scoreCandidate({
-    ...metrics,
-    atRiskUnits,
-    distanceKm: params.route.distanceKm,
-    isEssential: params.medicine.isEssential,
-  })
-  return buildProposalResult({ ...params, batch, metrics, constraints, score })
 }
 
-function collectForRecipient(params: {
-  recipient: StockForecast
-  medicine: Medicine
+interface MatchContext {
   surpluses: SurplusAssessment[]
   routes: TransportRoute[]
   fcMap: Map<string, StockForecast>
   batches: BatchRecord[]
   expMap: Map<string, BatchExpiryAssessment>
   referenceDate: string
-}): CandidateProposal[] {
-  return params.surpluses
-    .filter((s) => s.medicineId === params.medicine.id && s.transferableUnits > 0)
+}
+
+/** FEFO donor batch that still has shelf life left after transit. */
+function findBestTransferBatch(params: {
+  batches: BatchRecord[]
+  medicineId: string
+  facilityId: string
+  transitDays: number
+  referenceDate: string
+}): BatchRecord | null {
+  const usable = params.batches.filter(
+    (batch) =>
+      batch.facilityId === params.facilityId &&
+      batch.medicineId === params.medicineId &&
+      batch.quantity > 0 &&
+      diffDaysIso(batch.expiryDate, params.referenceDate) - params.transitDays > 0
+  )
+  return usable.sort((a, b) => a.expiryDate.localeCompare(b.expiryDate))[0] ?? null
+}
+
+function checkStock(quantity: number, batchQty: number): ConstraintCheck {
+  return {
+    code: 'STOCK_AVAILABLE',
+    label: 'Donor batch stock',
+    passed: quantity > 0 && batchQty >= quantity,
+    detail: `${quantity} / ${batchQty} units available`,
+  }
+}
+
+function checkExpiry(expiryAfterArrivalDays: number): ConstraintCheck {
+  return {
+    code: 'EXPIRY_AFTER_ARRIVAL',
+    label: 'Shelf life after arrival',
+    passed: expiryAfterArrivalDays >= EXPIRY_THRESHOLDS.MIN_POST_ARRIVAL_SHELF_LIFE_DAYS,
+    detail: `${expiryAfterArrivalDays.toFixed(1)}d remaining`,
+  }
+}
+
+function checkDonorCover(coverAfterDays: number, safetyDays: number): ConstraintCheck {
+  return {
+    code: 'DONOR_SAFETY_COVER',
+    label: 'Donor post-transfer cover',
+    passed: coverAfterDays >= safetyDays,
+    detail: `${coverAfterDays.toFixed(1)}d (min ${safetyDays}d)`,
+  }
+}
+
+function checkTransport(
+  quantity: number,
+  route: TransportRoute,
+  requiresColdChain: boolean
+): ConstraintCheck {
+  const coldChainOk = !requiresColdChain || route.supportsColdChain
+  return {
+    code: 'TRANSPORT_CAPACITY',
+    label: 'Route & cold-chain capacity',
+    passed: route.isAvailable && coldChainOk && quantity <= route.maxBatchUnits,
+    detail: `${route.distanceKm}km, ${route.transitHours}h, cap ${route.maxBatchUnits}`,
+  }
+}
+
+function computeCoverDays(stockUnits: number, dailyDemand: number): number {
+  if (dailyDemand <= 0) return FORECAST_CONFIG.NO_DEMAND_COVER_DAYS
+  return roundToTenth(stockUnits / dailyDemand)
+}
+
+function computeNeededUnits(recipient: StockForecast, safetyDays: number): number {
+  const bufferedDays = safetyDays + PROPOSAL_SCORING.TARGET_COVER_BUFFER_DAYS
+  const targetUnits = Math.ceil(bufferedDays * recipient.effectiveDailyDemand)
+  return Math.max(0, targetUnits - recipient.currentStock)
+}
+
+function coverAfterChange(forecast: StockForecast, unitsDelta: number): number {
+  return computeCoverDays(forecast.currentStock + unitsDelta, forecast.effectiveDailyDemand)
+}
+
+function computeShelfDaysAfterArrival(params: PairInput, batch: BatchRecord): number {
+  const daysToExpiry = diffDaysIso(batch.expiryDate, params.referenceDate)
+  return roundToTenth(daysToExpiry - params.route.transitHours / HOURS_PER_DAY)
+}
+
+function computeCandidateMetrics(params: PairInput & { batch: BatchRecord }): CandidateMetrics {
+  const { donorForecast, recipient, route, batch } = params
+  const safetyDays = getSafetyThresholdDays(params.medicine.isEssential)
+  const needed = computeNeededUnits(recipient, safetyDays)
+  const limits = [needed, params.donor.transferableUnits, batch.quantity, route.maxBatchUnits]
+  const quantity = Math.min(...limits)
+  return {
+    safetyDays,
+    needed,
+    quantity,
+    donorCoverAfterDays: coverAfterChange(donorForecast, -quantity),
+    recipientCoverAfterDays: coverAfterChange(recipient, quantity),
+    expiryAfterArrivalDays: computeShelfDaysAfterArrival(params, batch),
+  }
+}
+
+function buildConstraintChecks(params: PairInput, batch: BatchRecord, m: CandidateMetrics) {
+  return [
+    checkStock(m.quantity, batch.quantity),
+    checkExpiry(m.expiryAfterArrivalDays),
+    checkDonorCover(m.donorCoverAfterDays, m.safetyDays),
+    checkTransport(m.quantity, params.route, params.medicine.requiresColdChain),
+  ]
+}
+
+function scoreCandidate(params: PairInput, batch: BatchRecord, m: CandidateMetrics): number {
+  const atRiskUnits = params.expiryMap.get(batch.id)?.atRiskUnits ?? 0
+  const fill = m.needed > 0 ? Math.min(1, m.quantity / m.needed) : 0
+  const rescue =
+    atRiskUnits > 0
+      ? Math.min(1, m.quantity / atRiskUnits)
+      : PROPOSAL_SCORING.UNKNOWN_EXPIRY_RESCUE_RATIO
+  const coverHeadroom =
+    (m.donorCoverAfterDays - m.safetyDays) / PROPOSAL_SCORING.COVER_SCORE_RANGE_DAYS
+  const proximity = Math.max(0, 1 - params.route.distanceKm / PROPOSAL_SCORING.MAX_DISTANCE_KM)
+  const raw =
+    fill * PROPOSAL_SCORING.QUANTITY_WEIGHT +
+    rescue * PROPOSAL_SCORING.EXPIRY_RESCUE_WEIGHT +
+    Math.min(1, Math.max(0, coverHeadroom)) * PROPOSAL_SCORING.DONOR_COVER_WEIGHT +
+    proximity * PROPOSAL_SCORING.TRANSPORT_WEIGHT +
+    (params.medicine.isEssential ? PROPOSAL_SCORING.ESSENTIAL_BONUS : 0)
+  return Math.min(PROPOSAL_SCORING.MAX_SCORE, Math.round(raw))
+}
+
+function findBatchForPair(params: PairInput): BatchRecord | null {
+  return findBestTransferBatch({
+    batches: params.batches,
+    medicineId: params.medicine.id,
+    facilityId: params.donor.facilityId,
+    transitDays: params.route.transitHours / HOURS_PER_DAY,
+    referenceDate: params.referenceDate,
+  })
+}
+
+function toCandidateProposal(
+  params: PairInput,
+  batch: BatchRecord,
+  metrics: CandidateMetrics,
+  constraints: ConstraintCheck[]
+): CandidateProposal {
+  return {
+    donorFacilityId: params.donor.facilityId,
+    recipientFacilityId: params.recipient.facilityId,
+    medicineId: params.medicine.id,
+    batchId: batch.id,
+    constraints,
+    score: scoreCandidate(params, batch, metrics),
+    quantity: metrics.quantity,
+    donorCoverAfterDays: metrics.donorCoverAfterDays,
+    recipientCoverAfterDays: metrics.recipientCoverAfterDays,
+    expiryAfterArrivalDays: metrics.expiryAfterArrivalDays,
+    transitHours: params.route.transitHours,
+    distanceKm: params.route.distanceKm,
+  }
+}
+
+function evaluatePair(params: PairInput): CandidateProposal | null {
+  const batch = findBatchForPair(params)
+  if (!batch) return null
+  const metrics = computeCandidateMetrics({ ...params, batch })
+  if (metrics.quantity <= 0) return null
+  const constraints = buildConstraintChecks(params, batch, metrics)
+  if (!constraints.every((check) => check.passed)) return null
+  return toCandidateProposal(params, batch, metrics, constraints)
+}
+
+function evaluateDonor(
+  donor: SurplusAssessment,
+  ctx: MatchContext,
+  recipient: StockForecast,
+  medicine: Medicine
+): CandidateProposal | null {
+  const route = ctx.routes.find(
+    (r) => r.fromFacilityId === donor.facilityId && r.toFacilityId === recipient.facilityId
+  )
+  const donorForecast = ctx.fcMap.get(`${donor.facilityId}:${medicine.id}`)
+  if (!route || !donorForecast) return null
+  const { batches, expMap: expiryMap, referenceDate } = ctx
+  return evaluatePair({
+    donor,
+    recipient,
+    donorForecast,
+    medicine,
+    route,
+    batches,
+    expiryMap,
+    referenceDate,
+  })
+}
+
+function collectForRecipient(
+  ctx: MatchContext,
+  recipient: StockForecast,
+  medicine: Medicine
+): CandidateProposal[] {
+  return ctx.surpluses
+    .filter((s) => s.medicineId === medicine.id && s.transferableUnits > 0)
     .flatMap((donor) => {
-      const route = params.routes.find(
-        (r) =>
-          r.fromFacilityId === donor.facilityId && r.toFacilityId === params.recipient.facilityId
-      )
-      const donorForecast = params.fcMap.get(`${donor.facilityId}:${params.medicine.id}`)
-      if (!route || !donorForecast) return []
-      const candidate = evaluatePair({
-        donor,
-        recipient: params.recipient,
-        donorForecast,
-        medicine: params.medicine,
-        route,
-        batches: params.batches,
-        expiryMap: params.expMap,
-        referenceDate: params.referenceDate,
-      })
+      const candidate = evaluateDonor(donor, ctx, recipient, medicine)
       return candidate ? [candidate] : []
     })
 }
@@ -257,23 +271,18 @@ export function matchTransfers(params: {
   referenceDate: string
 }): CandidateProposal[] {
   const medMap = new Map(params.medicines.map((m) => [m.id, m]))
-  const fcMap = new Map(params.forecasts.map((f) => [`${f.facilityId}:${f.medicineId}`, f]))
-  const expMap = new Map(params.expiryAssessments.map((e) => [e.batchId, e]))
+  const ctx: MatchContext = {
+    surpluses: params.surpluses,
+    routes: params.routes,
+    fcMap: new Map(params.forecasts.map((f) => [`${f.facilityId}:${f.medicineId}`, f])),
+    batches: params.batches,
+    expMap: new Map(params.expiryAssessments.map((e) => [e.batchId, e])),
+    referenceDate: params.referenceDate,
+  }
   const needy = params.forecasts.filter((f) => f.riskLevel === 'CRITICAL' || f.riskLevel === 'HIGH')
   const proposals = needy.flatMap((recipient) => {
     const medicine = medMap.get(recipient.medicineId)
-    return medicine
-      ? collectForRecipient({
-          recipient,
-          medicine,
-          surpluses: params.surpluses,
-          routes: params.routes,
-          fcMap,
-          batches: params.batches,
-          expMap,
-          referenceDate: params.referenceDate,
-        })
-      : []
+    return medicine ? collectForRecipient(ctx, recipient, medicine) : []
   })
   return proposals.sort((a, b) => b.score - a.score).slice(0, PROPOSAL_SCORING.MAX_CANDIDATES)
 }

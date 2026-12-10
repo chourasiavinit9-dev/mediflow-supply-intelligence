@@ -1,61 +1,54 @@
 // Accessible dual-cue status badges (icon + text) for risk, expiry, and proposal states.
-import { AlertTriangle, CheckCircle2, Clock, ShieldAlert, XCircle } from 'lucide-react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  ShieldAlert,
+  XCircle,
+  type LucideIcon,
+} from 'lucide-react'
 import type { ExpiryAction, ProposalStatus, RiskLevel } from '@/lib/types'
 
-const RISK_STYLE: Record<RiskLevel, { cls: string; label: string }> = {
-  CRITICAL: { cls: 'bg-rose-900 text-white', label: 'CRITICAL' },
-  HIGH: { cls: 'bg-amber-900 text-white', label: 'HIGH' },
-  MEDIUM: { cls: 'bg-violet-800 text-white', label: 'MEDIUM' },
-  LOW: { cls: 'bg-emerald-900 text-white', label: 'LOW' },
+const BADGE_BASE = 'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold'
+
+const RISK_STYLE: Record<RiskLevel, { cls: string; Icon: LucideIcon }> = {
+  CRITICAL: { cls: 'bg-rose-900 text-white', Icon: ShieldAlert },
+  HIGH: { cls: 'bg-amber-900 text-white', Icon: AlertTriangle },
+  MEDIUM: { cls: 'bg-violet-800 text-white', Icon: AlertTriangle },
+  LOW: { cls: 'bg-emerald-900 text-white', Icon: CheckCircle2 },
+}
+
+const EXPIRY_STYLE: Record<ExpiryAction, { cls: string; Icon: LucideIcon }> = {
+  EXPIRED_DISPOSE: { cls: 'bg-rose-900 text-white', Icon: XCircle },
+  TRANSFER_OUT: { cls: 'bg-violet-800 text-white', Icon: Clock },
+  DISCOUNT_OR_RETURN: { cls: 'bg-amber-900 text-white', Icon: Clock },
+  USE_FIRST: { cls: 'bg-gray-900 text-lime-300', Icon: Clock },
+  MONITOR: { cls: 'bg-emerald-900 text-white', Icon: CheckCircle2 },
+}
+
+const PROPOSAL_STYLE: Record<ProposalStatus, { cls: string; Icon: LucideIcon }> = {
+  PENDING: { cls: 'bg-amber-900 text-white', Icon: Clock },
+  APPROVED: { cls: 'bg-emerald-900 text-white', Icon: CheckCircle2 },
+  REJECTED: { cls: 'bg-rose-900 text-white', Icon: XCircle },
+}
+
+function StatusBadge(params: { cls: string; Icon: LucideIcon; text: string }) {
+  return (
+    <span className={`${BADGE_BASE} ${params.cls}`}>
+      <params.Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      <span>{params.text}</span>
+    </span>
+  )
 }
 
 export function RiskBadge({ level }: { level: RiskLevel }) {
-  const style = RISK_STYLE[level]
-  const Icon = level === 'CRITICAL' ? ShieldAlert : level === 'LOW' ? CheckCircle2 : AlertTriangle
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${style.cls}`}
-    >
-      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-      <span>{style.label}</span>
-    </span>
-  )
-}
-
-const EXPIRY_STYLE: Record<ExpiryAction, string> = {
-  EXPIRED_DISPOSE: 'bg-rose-900 text-white',
-  TRANSFER_OUT: 'bg-violet-800 text-white',
-  DISCOUNT_OR_RETURN: 'bg-amber-900 text-white',
-  USE_FIRST: 'bg-gray-900 text-lime-300',
-  MONITOR: 'bg-emerald-900 text-white',
+  return <StatusBadge {...RISK_STYLE[level]} text={level} />
 }
 
 export function ExpiryActionBadge({ action }: { action: ExpiryAction }) {
-  const Icon = action === 'MONITOR' ? CheckCircle2 : action === 'EXPIRED_DISPOSE' ? XCircle : Clock
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${EXPIRY_STYLE[action]}`}
-    >
-      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-      <span>{action.replaceAll('_', ' ')}</span>
-    </span>
-  )
-}
-
-const PROP_STYLE: Record<ProposalStatus, string> = {
-  PENDING: 'bg-amber-900 text-white',
-  APPROVED: 'bg-emerald-900 text-white',
-  REJECTED: 'bg-rose-900 text-white',
+  return <StatusBadge {...EXPIRY_STYLE[action]} text={action.replaceAll('_', ' ')} />
 }
 
 export function ProposalStatusBadge({ status }: { status: ProposalStatus }) {
-  const Icon = status === 'APPROVED' ? CheckCircle2 : status === 'REJECTED' ? XCircle : Clock
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${PROP_STYLE[status]}`}
-    >
-      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-      <span>{status}</span>
-    </span>
-  )
+  return <StatusBadge {...PROPOSAL_STYLE[status]} text={status} />
 }

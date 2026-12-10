@@ -196,3 +196,13 @@ export interface DashboardSnapshot {
   auditLogs: AuditLogEntry[]
   stateHash: string
 }
+
+export interface NetworkDataset {
+  facilities: Facility[]
+  medicines: Medicine[]
+  batches: BatchRecord[]
+  consumptionHistory: DailyConsumption[]
+  routes: TransportRoute[]
+  proposals: TransferProposal[]
+  auditLogs: AuditLogEntry[]
+}

@@ -31,15 +31,30 @@ const add = (dim, name, status, detail = '') => results.push({ dim, name, status
 const check = (dim, name, ok, detail = '', level = 'fail') =>
   add(dim, name, ok ? 'pass' : level, ok ? '' : detail)
 
-const walk = (dir, out = []) => {
+const gitVisibleFiles = () => {
+  try {
+    const listing = execSync('git ls-files -co --exclude-standard', { cwd: ROOT, stdio: 'pipe' })
+    return listing
+      .toString()
+      .split('\n')
+      .filter((rel) => rel && fs.existsSync(path.join(ROOT, rel)))
+  } catch {
+    return null
+  }
+}
+const walkDisk = (dir, out = []) => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (IGNORE.has(entry.name)) continue
     const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) walk(full, out)
+    if (entry.isDirectory()) walkDisk(full, out)
     else out.push(path.relative(ROOT, full).split(path.sep).join('/'))
   }
   return out
 }
+// Prefer git's view (tracked + untracked-but-not-ignored) so ignored local files like .env.local are not audited as submitted code.
+const walk = (dir) =>
+  gitVisibleFiles()?.filter((rel) => !rel.split('/').some((part) => IGNORE.has(part))) ??
+  walkDisk(dir)
 const read = (rel) => {
   try {
     return fs.readFileSync(path.join(ROOT, rel), 'utf8')
@@ -278,11 +293,13 @@ check(
 )
 const nextCfg = files.find((f) => /^next\.config\.(js|mjs|ts)$/.test(f))
 const cfgText = nextCfg ? read(nextCfg) : ''
+const proxyFile = files.find((f) => /^src\/(proxy|middleware)\.(ts|js)$/.test(f))
+const cspText = cfgText + (proxyFile ? read(proxyFile) : '')
 check(
   SEC,
   'Content-Security-Policy header',
-  /Content-Security-Policy/i.test(cfgText),
-  'add a CSP header in next.config'
+  /Content-Security-Policy/i.test(cspText),
+  'add a CSP header in next.config or src/proxy.ts'
 )
 check(
   SEC,

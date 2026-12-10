@@ -4,7 +4,9 @@
 import { useState } from 'react'
 import type { BatchExpiryAssessment, Facility, Medicine } from '@/lib/types'
 import { ExpiryActionBadge } from './badges'
-import { LabeledSelect, ScrollableTable, TableHeaderRow } from './FormFields'
+import { LabeledSelect, type SelectOption } from './FormFields'
+import { buildNameLookup, nameOf } from './nameLookup'
+import { DataTable, PanelCard } from './PanelPrimitives'
 
 interface ExpiryInventoryPanelProps {
   title: string
@@ -14,28 +16,31 @@ interface ExpiryInventoryPanelProps {
 }
 
 const EXPIRY_COLS = ['Batch', 'Facility', 'Medicine', 'Units', 'Expiry', 'At-risk', 'Action']
+const ALL_FACILITIES = 'ALL'
+const CELL = 'px-3 py-2.5 text-xs'
+const FILTER_CLASS =
+  'mt-1 min-h-[44px] rounded-full border border-gray-300 bg-white px-4 text-xs font-bold text-gray-950'
 
-function ExpiryRow({
-  item,
-  facilityName,
-  medicineName,
-}: {
+interface ExpiryRowProps {
   item: BatchExpiryAssessment
   facilityName: string
   medicineName: string
-}) {
+}
+
+function ExpiryRow(params: ExpiryRowProps) {
+  const { item } = params
   return (
     <tr className="border-t border-gray-100">
-      <th scope="row" className="px-3 py-2.5 text-left text-xs font-bold text-gray-950">
+      <th scope="row" className={`${CELL} text-left font-bold text-gray-950`}>
         {item.lotNumber}
       </th>
-      <td className="px-3 py-2.5 text-xs text-gray-800">{facilityName}</td>
-      <td className="px-3 py-2.5 text-xs font-semibold text-gray-900">{medicineName}</td>
-      <td className="px-3 py-2.5 text-xs font-bold text-gray-950">{item.quantity}</td>
-      <td className="px-3 py-2.5 text-xs text-gray-700">
+      <td className={`${CELL} text-gray-800`}>{params.facilityName}</td>
+      <td className={`${CELL} font-semibold text-gray-900`}>{params.medicineName}</td>
+      <td className={`${CELL} font-bold text-gray-950`}>{item.quantity}</td>
+      <td className={`${CELL} text-gray-700`}>
         {item.expiryDate} ({item.daysToExpiry}d)
       </td>
-      <td className="px-3 py-2.5 text-xs font-bold text-rose-900">{item.atRiskUnits}</td>
+      <td className={`${CELL} font-bold text-rose-900`}>{item.atRiskUnits}</td>
       <td className="px-3 py-2.5">
         <ExpiryActionBadge action={item.action} />
       </td>
@@ -43,60 +48,55 @@ function ExpiryRow({
   )
 }
 
-function ExpiryTable(params: {
-  visible: BatchExpiryAssessment[]
-  facMap: Map<string, string>
-  medMap: Map<string, string>
-}) {
+function selectVisibleBatches(assessments: BatchExpiryAssessment[], facilityId: string) {
+  return assessments
+    .filter((a) => facilityId === ALL_FACILITIES || a.facilityId === facilityId)
+    .sort((a, b) => b.atRiskUnits - a.atRiskUnits || a.daysToExpiry - b.daysToExpiry)
+}
+
+function buildFilterOptions(facilities: Facility[]): SelectOption[] {
+  return [
+    { value: ALL_FACILITIES, label: 'All visible facilities' },
+    ...facilities.map((facility) => ({ value: facility.id, label: facility.name })),
+  ]
+}
+
+function ExpiryTable(props: ExpiryInventoryPanelProps & { facilityFilter: string }) {
+  const names = buildNameLookup(props.facilities, props.medicines)
   return (
-    <ScrollableTable label="Batch expiry table">
-      <table className="w-full min-w-[640px] border-collapse">
-        <caption className="sr-only">FEFO batch expiry risk and recommended actions</caption>
-        <TableHeaderRow columns={EXPIRY_COLS} />
-        <tbody>
-          {params.visible.map((item) => (
-            <ExpiryRow
-              key={item.batchId}
-              item={item}
-              facilityName={params.facMap.get(item.facilityId) ?? item.facilityId}
-              medicineName={params.medMap.get(item.medicineId) ?? item.medicineId}
-            />
-          ))}
-        </tbody>
-      </table>
-    </ScrollableTable>
+    <DataTable
+      label="Batch expiry table"
+      caption="FEFO batch expiry risk and recommended actions"
+      columns={EXPIRY_COLS}
+      minWidthClass="min-w-[640px]"
+    >
+      {selectVisibleBatches(props.assessments, props.facilityFilter).map((item) => (
+        <ExpiryRow
+          key={item.batchId}
+          item={item}
+          facilityName={nameOf(names.facilities, item.facilityId)}
+          medicineName={nameOf(names.medicines, item.medicineId)}
+        />
+      ))}
+    </DataTable>
   )
 }
 
 export function ExpiryInventoryPanel(props: ExpiryInventoryPanelProps) {
-  const [facilityFilter, setFacilityFilter] = useState('ALL')
-  const facMap = new Map(props.facilities.map((f) => [f.id, f.name]))
-  const medMap = new Map(props.medicines.map((m) => [m.id, m.name]))
-  const visible = props.assessments
-    .filter((a) => facilityFilter === 'ALL' || a.facilityId === facilityFilter)
-    .sort((a, b) => b.atRiskUnits - a.atRiskUnits || a.daysToExpiry - b.daysToExpiry)
-  const filterOptions = [
-    { value: 'ALL', label: 'All visible facilities' },
-    ...props.facilities.map((f) => ({ value: f.id, label: f.name })),
-  ]
+  const [facilityFilter, setFacilityFilter] = useState(ALL_FACILITIES)
+  const filter = (
+    <LabeledSelect
+      id="expiry-facility-filter"
+      label="Filter facility"
+      value={facilityFilter}
+      options={buildFilterOptions(props.facilities)}
+      onChange={setFacilityFilter}
+      className={FILTER_CLASS}
+    />
+  )
   return (
-    <section
-      id="expiry"
-      aria-label={props.title}
-      className="mb-6 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-black/5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-extrabold text-gray-950">{props.title}</h2>
-        <LabeledSelect
-          id="expiry-facility-filter"
-          label="Filter facility"
-          value={facilityFilter}
-          options={filterOptions}
-          onChange={setFacilityFilter}
-          className="mt-1 min-h-[44px] rounded-full border border-gray-300 bg-white px-4 text-xs font-bold text-gray-950"
-        />
-      </div>
-      <ExpiryTable visible={visible} facMap={facMap} medMap={medMap} />
-    </section>
+    <PanelCard id="expiry" title={props.title} spacingClass="mb-6" action={filter}>
+      <ExpiryTable {...props} facilityFilter={facilityFilter} />
+    </PanelCard>
   )
 }

@@ -15,7 +15,16 @@
 
 ## Transport, Storage & Rate Limits
 
-- [next.config.ts](next.config.ts) sets `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and restrictive `Permissions-Policy`.
+- [proxy.ts](src/proxy.ts) generates a fresh nonce per request and applies the CSP built in [csp.ts](src/lib/security/csp.ts): `script-src 'self' 'nonce-…' 'strict-dynamic'` (no `unsafe-inline` for scripts; `unsafe-eval` only in development), `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`. Styles still allow `'unsafe-inline'` because Next.js and Tailwind emit inline style attributes.
+- [next.config.ts](next.config.ts) sets `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and restrictive `Permissions-Policy`.
 - [rateLimit.ts](src/lib/security/rateLimit.ts) applies sliding-window throttling to auth (`20/min`) and AI (`12/min`) endpoints (per-instance in-memory).
 - [firestore.rules](firestore.rules) enforces `allow read, write: if false;` across all documents; server writes go through Firebase Admin SDK with append-only `audit_logs`.
+- Session tokens are signed with `MEDIFLOW_SESSION_SECRET` (minimum 32 characters). If it is unset or shorter, a random per-process key is used, so no constant secret exists in the source and sessions reset on restart. The decoded payload is re-validated with Zod and checked for expiry.
+- Request bodies are read as a stream and cancelled past `64 KB` (`413 PAYLOAD_TOO_LARGE`), so a missing or false `Content-Length` cannot bypass the cap. The proposal id path parameter is validated with `ProposalIdSchema` before use.
 - Secrets are loaded solely from env vars (see [.env.example](.env.example)); `npm audit --audit-level=high` runs in CI.
+
+## Known Limits
+
+- `/api/auth/demo` is intentionally open so a reviewer can try each role without signing in; any visitor can pick `APPROVER`. It is rate-limited and meant for the simulated-data demo only. A real deployment would disable it and rely on `/api/auth/firebase` with a role claim.
+- The rate limiter and AI cache are per instance (in-memory); behind several instances the limits apply per instance.
+- Covered by tests: [session.test.ts](tests/session.test.ts), [csp.test.ts](tests/csp.test.ts), [sanitize.test.ts](tests/sanitize.test.ts), [routesSecurity.test.ts](tests/routesSecurity.test.ts). Not verified here: a live Firebase sign-in and a header scan of a deployed URL.

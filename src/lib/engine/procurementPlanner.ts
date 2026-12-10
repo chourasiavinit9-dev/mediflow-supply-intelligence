@@ -19,14 +19,15 @@ function findFasterTransfer(
 }
 
 function buildPlanReason(
-  stock: number,
-  reorderPoint: number,
-  leadDays: number,
+  forecast: StockForecast,
+  numbers: { reorderPointUnits: number },
+  medicine: Medicine,
   transfer?: TransferProposal
 ): string {
-  if (transfer)
-    return `Transfer delivers in ${transfer.transitHours}h vs ${leadDays}d supplier lead time.`
-  return `Stock (${stock}) below reorder point (${reorderPoint}); place supplier order.`
+  if (transfer) {
+    return `Transfer delivers in ${transfer.transitHours}h vs ${medicine.supplierLeadTimeDays}d supplier lead time.`
+  }
+  return `Stock (${forecast.currentStock}) below reorder point (${numbers.reorderPointUnits}); place supplier order.`
 }
 
 function computeOrderNumbers(fc: StockForecast, medicine: Medicine) {
@@ -49,37 +50,42 @@ function computeOrderNumbers(fc: StockForecast, medicine: Medicine) {
   }
 }
 
+function toPlanItem(params: {
+  forecast: StockForecast
+  medicine: Medicine
+  numbers: ReturnType<typeof computeOrderNumbers>
+  transfer: TransferProposal | undefined
+  referenceDate: string
+}): ProcurementPlanItem {
+  const { forecast, medicine, numbers, transfer } = params
+  return {
+    facilityId: forecast.facilityId,
+    medicineId: medicine.id,
+    currentStock: forecast.currentStock,
+    effectiveDailyDemand: forecast.effectiveDailyDemand,
+    safetyStockUnits: numbers.safetyStockUnits,
+    supplierLeadTimeDays: medicine.supplierLeadTimeDays,
+    reorderPointUnits: numbers.reorderPointUnits,
+    recommendedOrderQty: numbers.recommendedOrderQty,
+    recommendedOrderDate: addDaysIso(params.referenceDate, numbers.daysUntil),
+    preferTransferFirst: Boolean(transfer),
+    transferAlternativeId: transfer?.id ?? null,
+    reason: buildPlanReason(forecast, numbers, medicine, transfer),
+  }
+}
+
 function evaluateSingleProcurement(params: {
   forecast: StockForecast
   medicine: Medicine
   proposals: TransferProposal[]
   referenceDate: string
 }): ProcurementPlanItem | null {
-  const { forecast: fc, medicine, proposals, referenceDate } = params
-  if (fc.effectiveDailyDemand <= 0) return null
-  const m = computeOrderNumbers(fc, medicine)
-  if (fc.currentStock > m.reorderPointUnits) return null
-  const transfer = findFasterTransfer(proposals, fc.facilityId, medicine)
-  const reason = buildPlanReason(
-    fc.currentStock,
-    m.reorderPointUnits,
-    medicine.supplierLeadTimeDays,
-    transfer
-  )
-  return {
-    facilityId: fc.facilityId,
-    medicineId: medicine.id,
-    currentStock: fc.currentStock,
-    effectiveDailyDemand: fc.effectiveDailyDemand,
-    safetyStockUnits: m.safetyStockUnits,
-    supplierLeadTimeDays: medicine.supplierLeadTimeDays,
-    reorderPointUnits: m.reorderPointUnits,
-    recommendedOrderQty: m.recommendedOrderQty,
-    recommendedOrderDate: addDaysIso(referenceDate, m.daysUntil),
-    preferTransferFirst: Boolean(transfer),
-    transferAlternativeId: transfer?.id ?? null,
-    reason,
-  }
+  const { forecast, medicine, proposals, referenceDate } = params
+  if (forecast.effectiveDailyDemand <= 0) return null
+  const numbers = computeOrderNumbers(forecast, medicine)
+  if (forecast.currentStock > numbers.reorderPointUnits) return null
+  const transfer = findFasterTransfer(proposals, forecast.facilityId, medicine)
+  return toPlanItem({ forecast, medicine, numbers, transfer, referenceDate })
 }
 
 export function buildProcurementPlan(params: {

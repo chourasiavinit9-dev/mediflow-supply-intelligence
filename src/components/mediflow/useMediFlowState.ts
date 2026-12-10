@@ -3,24 +3,30 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { isFirebaseClientEnabled, signInWithGoogleForToken } from '@/lib/firebase/client'
+import type { ProposalCreateRequest } from '@/lib/schemas'
 import type { ActorRole, AiExplanationResult, DashboardSnapshot } from '@/lib/types'
 import { fetchAiExplanation, fetchDashboardSnapshot, postJson } from './apiClient'
 import type { LocaleCode } from './copy'
 
-function useRunner(
-  refresh: () => Promise<void>,
-  setError: (m: string | null) => void,
-  setBusy: (v: boolean) => void
-) {
+type SetError = (message: string | null) => void
+type SetBusy = (isBusy: boolean) => void
+type RefreshSnapshot = () => Promise<void>
+type RunMutation = (url: string, body: unknown, method?: string) => Promise<void>
+
+function errorText(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
+
+function useRunner(refresh: RefreshSnapshot, setError: SetError, setBusy: SetBusy): RunMutation {
   return useCallback(
-    async (url: string, body: unknown, method = 'POST') => {
+    async (url, body, method = 'POST') => {
       setError(null)
       setBusy(true)
       try {
         await postJson(url, body, method)
         await refresh()
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Operation failed')
+      } catch (error) {
+        setError(errorText(error, 'Operation failed'))
       } finally {
         setBusy(false)
       }
@@ -29,12 +35,19 @@ function useRunner(
   )
 }
 
-function useMutationActions(
-  refresh: () => Promise<void>,
-  setError: (m: string | null) => void,
-  setBusy: (v: boolean) => void
-) {
+function useGoogleSignIn(run: RunMutation, setError: SetError) {
+  return useCallback(async () => {
+    try {
+      await run('/api/auth/firebase', { idToken: await signInWithGoogleForToken() })
+    } catch (error) {
+      setError(errorText(error, 'Google sign-in unavailable'))
+    }
+  }, [run, setError])
+}
+
+function useMutationActions(refresh: RefreshSnapshot, setError: SetError, setBusy: SetBusy) {
   const run = useRunner(refresh, setError, setBusy)
+  const signInGoogle = useGoogleSignIn(run, setError)
   const switchRole = useCallback(
     (role: ActorRole, facilityId?: string) => run('/api/auth/demo', { role, facilityId }),
     [run]
@@ -45,29 +58,13 @@ function useMutationActions(
     [run]
   )
   const createProposal = useCallback(
-    (input: {
-      donorFacilityId: string
-      recipientFacilityId: string
-      medicineId: string
-      quantity?: number
-      note?: string
-    }) => run('/api/proposals', input),
+    (input: ProposalCreateRequest) => run('/api/proposals', input),
     [run]
   )
-  const signInGoogle = useCallback(async () => {
-    try {
-      await run('/api/auth/firebase', { idToken: await signInWithGoogleForToken() })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google sign-in unavailable')
-    }
-  }, [run, setError])
   return { switchRole, decideProposal, createProposal, signInGoogle }
 }
 
-function useExplainState(setError: (msg: string | null) => void) {
-  const [selectedFacility, setSelectedFacility] = useState('FAC-A')
-  const [selectedMedicine, setSelectedMedicine] = useState('MED-X')
-  const [focusQuestion, setFocusQuestion] = useState('')
+function useExplanationRequest(setError: SetError) {
   const [explanation, setExplanation] = useState<AiExplanationResult | null>(null)
   const [isLoadingAi, setIsLoadingAi] = useState(false)
   const requestExplanation = useCallback(
@@ -75,21 +72,24 @@ function useExplainState(setError: (msg: string | null) => void) {
       setError(null)
       setIsLoadingAi(true)
       try {
-        setExplanation(
-          await fetchAiExplanation({
-            medicineId,
-            recipientFacilityId,
-            focusQuestion: question?.trim() || undefined,
-          })
-        )
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to generate explanation')
+        const focusQuestion = question?.trim() || undefined
+        setExplanation(await fetchAiExplanation({ medicineId, recipientFacilityId, focusQuestion }))
+      } catch (error) {
+        setError(errorText(error, 'Unable to generate explanation'))
       } finally {
         setIsLoadingAi(false)
       }
     },
     [setError]
   )
+  return { explanation, isLoadingAi, requestExplanation }
+}
+
+function useExplainState(setError: SetError) {
+  const [selectedFacility, setSelectedFacility] = useState('FAC-A')
+  const [selectedMedicine, setSelectedMedicine] = useState('MED-X')
+  const [focusQuestion, setFocusQuestion] = useState('')
+  const request = useExplanationRequest(setError)
   return {
     selectedFacility,
     setSelectedFacility,
@@ -97,27 +97,30 @@ function useExplainState(setError: (msg: string | null) => void) {
     setSelectedMedicine,
     focusQuestion,
     setFocusQuestion,
-    explanation,
-    isLoadingAi,
-    requestExplanation,
+    ...request,
   }
 }
 
-export function useMediFlowState(initialSnapshot: DashboardSnapshot, hasCookie: boolean) {
+function useSnapshot(initialSnapshot: DashboardSnapshot, hasCookie: boolean) {
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(initialSnapshot)
-  const [locale, setLocale] = useState<LocaleCode>('en')
-  const [motionPaused, setMotionPaused] = useState(false)
-  const [isMutating, setIsMutating] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const refresh = useCallback(async () => {
     const next = await fetchDashboardSnapshot()
     if (next) setSnapshot(next)
   }, [])
   useEffect(() => {
-    if (!hasCookie) void postJson('/api/auth/demo', { role: initialSnapshot.actor.role })
+    if (!hasCookie) {
+      postJson('/api/auth/demo', { role: initialSnapshot.actor.role }).catch(() => undefined)
+    }
   }, [hasCookie, initialSnapshot.actor.role])
-  const actions = useMutationActions(refresh, setErrorMessage, setIsMutating)
-  const explain = useExplainState(setErrorMessage)
+  return { snapshot, refresh }
+}
+
+export function useMediFlowState(initialSnapshot: DashboardSnapshot, hasCookie: boolean) {
+  const { snapshot, refresh } = useSnapshot(initialSnapshot, hasCookie)
+  const [locale, setLocale] = useState<LocaleCode>('en')
+  const [motionPaused, setMotionPaused] = useState(false)
+  const [isMutating, setIsMutating] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
   return {
     snapshot,
     locale,
@@ -127,7 +130,7 @@ export function useMediFlowState(initialSnapshot: DashboardSnapshot, hasCookie: 
     isMutating,
     errorMessage,
     firebaseReady: isFirebaseClientEnabled(),
-    ...actions,
-    ...explain,
+    ...useMutationActions(refresh, setErrorMessage, setIsMutating),
+    ...useExplainState(setErrorMessage),
   }
 }

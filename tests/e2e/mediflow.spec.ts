@@ -70,4 +70,31 @@ test.describe('MediFlow E2E and Accessibility', () => {
     await page.getByRole('button', { name: 'एनीमेशन रोकें' }).click()
     await expect(page.locator('.motion-paused')).toBeVisible()
   })
+
+  test('keeps the keyboard path usable: skip link is first and pharmacists see no approve controls', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('link', { name: /skip to/i })).toBeFocused()
+
+    await page.getByRole('button', { name: /Hospital Pharmacist/i }).click()
+    await expect(
+      page.locator('#proposals').getByText('Switch to Authorised Approver').first()
+    ).toBeVisible()
+    await expect(
+      page.locator('#proposals').getByRole('button', { name: 'Approve', exact: true })
+    ).toHaveCount(0)
+  })
+
+  test('stays axe-clean in Hindi with motion paused', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'हिन्दी' }).click()
+    await expect(page.locator('[lang="hi"]').first()).toBeVisible()
+    await page.getByRole('button', { name: 'एनीमेशन रोकें' }).click()
+    const scan = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+    expect(scan.violations).toEqual([])
+  })
 })

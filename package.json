@@ -2,6 +2,7 @@
   "name": "mediflow",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "engines": {
     "node": ">=22.0.0"
   },
@@ -9,12 +10,13 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "check:exports": "knip",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "smoke": "node scripts/smoke.mjs",
     "score": "node scripts/score-check.mjs"
@@ -40,6 +42,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.39.0",
     "eslint-config-next": "16.5.1",
     "eslint-config-prettier": "^10.2.0",

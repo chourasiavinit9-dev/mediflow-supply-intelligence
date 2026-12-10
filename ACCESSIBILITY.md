@@ -14,3 +14,10 @@ MediFlow targets **WCAG 2.2 Level AA** and verifies compliance automatically wit
 
 - Component ARIA assertions: [tests/components.test.tsx](tests/components.test.tsx)
 - Live browser `axe-core` scan at desktop and 320px mobile viewports: [tests/e2e/mediflow.spec.ts](tests/e2e/mediflow.spec.ts)
+
+## Language, Twin Representations and RTL
+
+- The page subtree is rendered with `lang` set to the selected locale (`en` or `hi`), checked in [tests/e2e/mediflow.spec.ts](tests/e2e/mediflow.spec.ts).
+- Data visuals have text twins: the risk-mix SVG has an `aria-label` and printed counts, and the heatmap is a captioned table ([RiskHeatmapPanel.tsx](src/components/mediflow/RiskHeatmapPanel.tsx)).
+- Both shipped languages are left-to-right. No RTL locale is implemented or tested.
+- Verification is automated only (axe plus Testing Library); no manual screen-reader audit has been done.

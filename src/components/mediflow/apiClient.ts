@@ -9,7 +9,7 @@ export async function postJson<T>(url: string, body: unknown, method = 'POST'): 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  const data = (await res.json()) as T & { message?: string }
+  const data = (await res.json().catch(() => ({}))) as T & { message?: string }
   if (!res.ok) throw new Error(data.message ?? 'Request failed')
   return data
 }
@@ -17,8 +17,8 @@ export async function postJson<T>(url: string, body: unknown, method = 'POST'): 
 export async function fetchDashboardSnapshot(): Promise<DashboardSnapshot | null> {
   const res = await fetch('/api/dashboard', { cache: 'no-store' })
   if (!res.ok) return null
-  const data = (await res.json()) as { snapshot: DashboardSnapshot }
-  return data.snapshot
+  const data = (await res.json().catch(() => null)) as { snapshot?: DashboardSnapshot } | null
+  return data?.snapshot ?? null
 }
 
 export async function fetchAiExplanation(params: {

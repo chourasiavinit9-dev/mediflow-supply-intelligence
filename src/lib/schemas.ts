@@ -4,13 +4,37 @@ import { SECURITY_LIMITS } from './constants'
 
 export const ActorRoleSchema = z.enum(['PHARMACIST', 'SUPPLY_MANAGER', 'APPROVER'])
 
+const FacilityIdSchema = z
+  .string()
+  .trim()
+  .regex(/^FAC-[A-Z]$/)
+const MedicineIdSchema = z
+  .string()
+  .trim()
+  .regex(/^MED-[A-Z]$/)
+
+export const ProposalIdSchema = z
+  .string()
+  .trim()
+  .regex(/^PRP-[A-Z0-9]{3,8}$/)
+
+const VerifiedActorSchema = z.object({
+  uid: z.string().min(1).max(128),
+  email: z.string().min(3).max(254),
+  name: z.string().min(1).max(200),
+  role: ActorRoleSchema,
+  facilityId: FacilityIdSchema.nullable(),
+  authSource: z.enum(['firebase', 'demo']),
+})
+
+export const SessionTokenPayloadSchema = z.object({
+  actor: VerifiedActorSchema,
+  exp: z.number().int().positive(),
+})
+
 export const DemoSessionRequestSchema = z.object({
   role: ActorRoleSchema,
-  facilityId: z
-    .string()
-    .trim()
-    .regex(/^FAC-[A-Z]$/)
-    .optional(),
+  facilityId: FacilityIdSchema.optional(),
 })
 
 export const FirebaseLoginRequestSchema = z.object({
@@ -21,18 +45,9 @@ export const LogoutRequestSchema = z.object({}).nullable().optional()
 
 export const ProposalCreateRequestSchema = z
   .object({
-    donorFacilityId: z
-      .string()
-      .trim()
-      .regex(/^FAC-[A-Z]$/),
-    recipientFacilityId: z
-      .string()
-      .trim()
-      .regex(/^FAC-[A-Z]$/),
-    medicineId: z
-      .string()
-      .trim()
-      .regex(/^MED-[A-Z]$/),
+    donorFacilityId: FacilityIdSchema,
+    recipientFacilityId: FacilityIdSchema,
+    medicineId: MedicineIdSchema,
     quantity: z.number().int().positive().max(500).optional(),
     note: z.string().trim().max(SECURITY_LIMITS.MAX_NOTES_CHARS).optional(),
   })
@@ -46,14 +61,8 @@ export const ProposalDecisionRequestSchema = z.object({
 })
 
 export const AiExplainRequestSchema = z.object({
-  medicineId: z
-    .string()
-    .trim()
-    .regex(/^MED-[A-Z]$/),
-  recipientFacilityId: z
-    .string()
-    .trim()
-    .regex(/^FAC-[A-Z]$/),
+  medicineId: MedicineIdSchema,
+  recipientFacilityId: FacilityIdSchema,
   focusQuestion: z.string().trim().max(SECURITY_LIMITS.MAX_PROMPT_INPUT_CHARS).optional(),
 })
 

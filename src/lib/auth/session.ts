@@ -1,25 +1,26 @@
 // Server-only session signing, Firebase ID token verification, and secureRoute wrapper.
 import 'server-only'
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
 import { API_ERRORS, DEMO_ACTORS, SECURITY_LIMITS } from '../constants'
-import { AppError, unauthorizedError } from '../errors'
+import { AppError, payloadTooLargeError, unauthorizedError } from '../errors'
 import { getAdminAuth } from '../firebase/admin'
 import { logger } from '../logger'
-import { ActorRoleSchema } from '../schemas'
+import { ActorRoleSchema, SessionTokenPayloadSchema } from '../schemas'
 import { checkRateLimit } from '../security/rateLimit'
 import type { ActorRole, VerifiedActor } from '../types'
 
-interface SessionTokenPayload {
-  actor: VerifiedActor
-  exp: number
-}
+const SESSION_SECRET_BYTES = 32
+const MS_PER_SECOND = 1000
+const processSessionSecret = randomBytes(SESSION_SECRET_BYTES).toString('hex')
 
+/** Uses MEDIFLOW_SESSION_SECRET when strong enough, else a random per-process key (never a published constant). */
 function getSessionSecret(): string {
   const configured = process.env.MEDIFLOW_SESSION_SECRET
-  if (configured && configured.length >= 16) return configured
-  return SECURITY_LIMITS.DEV_FALLBACK_SECRET
+  const isStrong =
+    configured !== undefined && configured.length >= SECURITY_LIMITS.SESSION_SECRET_MIN_CHARS
+  return isStrong ? configured : processSessionSecret
 }
 
 function signPayload(encoded: string): string {
@@ -27,32 +28,31 @@ function signPayload(encoded: string): string {
 }
 
 export function createSignedSessionToken(actor: VerifiedActor): string {
-  const payload: SessionTokenPayload = {
-    actor,
-    exp: Date.now() + SECURITY_LIMITS.SESSION_TTL_SECONDS * 1000,
-  }
+  const payload = { actor, exp: Date.now() + SECURITY_LIMITS.SESSION_TTL_SECONDS * MS_PER_SECOND }
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
   return `${encoded}.${signPayload(encoded)}`
 }
 
-export function verifySignedSessionToken(token: string): VerifiedActor | null {
-  const parts = token.split('.')
-  if (parts.length !== 2) return null
-  const [encoded, sig] = parts
-  if (!encoded || !sig) return null
-  const expected = signPayload(encoded)
-  const sigBuf = Buffer.from(sig, 'utf8')
-  const expBuf = Buffer.from(expected, 'utf8')
-  if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) return null
+function hasValidSignature(encoded: string, signature: string): boolean {
+  const received = Buffer.from(signature, 'utf8')
+  const expected = Buffer.from(signPayload(encoded), 'utf8')
+  return received.length === expected.length && timingSafeEqual(received, expected)
+}
+
+function decodeSessionPayload(encoded: string): VerifiedActor | null {
   try {
-    const parsed = JSON.parse(
-      Buffer.from(encoded, 'base64url').toString('utf8')
-    ) as SessionTokenPayload
-    if (!parsed.actor || typeof parsed.exp !== 'number' || parsed.exp < Date.now()) return null
-    return parsed.actor
+    const json: unknown = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'))
+    const parsed = SessionTokenPayloadSchema.safeParse(json)
+    return parsed.success && parsed.data.exp >= Date.now() ? parsed.data.actor : null
   } catch {
     return null
   }
+}
+
+export function verifySignedSessionToken(token: string): VerifiedActor | null {
+  const [encoded, signature, ...extra] = token.split('.')
+  if (!encoded || !signature || extra.length > 0) return null
+  return hasValidSignature(encoded, signature) ? decodeSessionPayload(encoded) : null
 }
 
 export function buildDemoActor(role: ActorRole, facilityId?: string): VerifiedActor {
@@ -135,10 +135,7 @@ function mapRouteError(error: unknown): NextResponse {
 function checkPreconditions(req: NextRequest, options: RouteOptions): NextResponse | null {
   const contentLength = Number(req.headers.get('content-length') ?? '0')
   if (contentLength > SECURITY_LIMITS.MAX_REQUEST_BODY_BYTES) {
-    return NextResponse.json(
-      { error: API_ERRORS.PAYLOAD_TOO_LARGE, message: 'Request payload too large' },
-      { status: 413 }
-    )
+    return mapRouteError(payloadTooLargeError())
   }
   if (options.rateLimitBucket && !checkRateLimit(options.rateLimitBucket, getClientIp(req))) {
     return NextResponse.json(

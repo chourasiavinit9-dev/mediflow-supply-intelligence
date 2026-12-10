@@ -19,6 +19,9 @@ playwright-report/
 test-results/
 blob-report/
 
+# Local-only tooling (not part of the app)
+.local/
+
 # Local system and IDE files
 .DS_Store
 *.tsbuildinfo

@@ -18,8 +18,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "smoke": "node scripts/smoke.mjs",
-    "score": "node scripts/score-check.mjs"
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
@@ -52,5 +51,8 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
   }
 }

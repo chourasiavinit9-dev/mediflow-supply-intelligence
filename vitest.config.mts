@@ -17,9 +17,9 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/lib/**/*.ts', 'src/app/api/**/*.ts', 'src/components/**/*.{ts,tsx}'],
-      exclude: ['src/lib/firebase/**', 'src/lib/data/firestoreStore.ts'],
+      exclude: ['src/lib/firebase/**'],
       reporter: ['text-summary', 'json-summary'],
-      thresholds: { statements: 90, branches: 80, functions: 90, lines: 92 },
+      thresholds: { statements: 93, branches: 87, functions: 92, lines: 95 },
     },
   },
 })

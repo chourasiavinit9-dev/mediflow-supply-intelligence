@@ -22,11 +22,12 @@
 - [firestore.rules](firestore.rules) enforces `allow read, write: if false;` across all documents; server writes go through Firebase Admin SDK with append-only `audit_logs`.
 - Session tokens are signed with `MEDIFLOW_SESSION_SECRET` (minimum 32 characters). If it is unset or shorter, a random per-process key is used, so no constant secret exists in the source and sessions reset on restart. The decoded payload is re-validated with Zod and checked for expiry.
 - Request bodies are read as a stream and cancelled past `64 KB` (`413 PAYLOAD_TOO_LARGE`), so a missing or false `Content-Length` cannot bypass the cap. The proposal id path parameter is validated with `ProposalIdSchema` before use.
-- Secrets are loaded solely from env vars (see [.env.example](.env.example)); `npm audit --audit-level=high` runs in CI.
+- Secrets are loaded solely from env vars (see [.env.example](.env.example)); `npm audit --audit-level=high` runs in CI. `npm audit` reports 0 vulnerabilities at any level: an `overrides` entry in [package.json](package.json) lifts the `uuid` used by `firebase-admin`'s Google Cloud libraries to `^11.1.1` (a moderate advisory, GHSA-w5hq-g745-h8pq).
+- Records read back from Firestore are parsed with Zod ([storedRecordSchemas.ts](src/lib/data/storedRecordSchemas.ts)); its enum lists are typed as complete maps of the TypeScript unions, so a new check code or status that the schema misses fails to compile.
 
 ## Known Limits
 
 - `/api/auth/demo` is intentionally open so a reviewer can try each role without signing in; any visitor can pick `APPROVER`. It is rate-limited and meant for the simulated-data demo only. A real deployment would disable it and rely on `/api/auth/firebase` with a role claim.
-- `/api/demo/reset` is available to every demo session (any role) and resets the shared in-memory demo data for all visitors of that instance; it never runs for real accounts and never touches Firestore.
+- `/api/demo/reset` is available to every demo session (any role) and restores the shared simulated stock and proposals for every visitor, including in Firestore on the live deployment, so one reviewer's reset can undo another's approval. It is rate-limited, never runs for real accounts, and never deletes audit entries. Firestore also replaces demo records automatically when the seed version in [firestoreSeed.ts](src/lib/data/firestoreSeed.ts) changes.
 - The rate limiter and AI cache are per instance (in-memory); behind several instances the limits apply per instance.
 - Covered by tests: [session.test.ts](tests/session.test.ts), [csp.test.ts](tests/csp.test.ts), [sanitize.test.ts](tests/sanitize.test.ts), [routesSecurity.test.ts](tests/routesSecurity.test.ts). Not verified here: a live Firebase sign-in and a header scan of a deployed URL.

@@ -67,6 +67,29 @@ describe('worked example Facilities A, B and C', () => {
     ])
   })
 
+  it('drops the transfer line once every scenario proposal has been decided', () => {
+    const decided = {
+      ...snapshot,
+      proposals: snapshot.proposals.map((proposal) => ({
+        ...proposal,
+        status: 'APPROVED' as const,
+      })),
+    }
+    const findings = buildScenarioFindings(decided)
+    expect(findings.transfer).toBeNull()
+    expect(findings.expiry).toMatch(/at risk of expiring/)
+  })
+
+  it('reports nothing for a network without demo facilities and falls back to ids', () => {
+    const empty = {
+      ...snapshot,
+      facilities: snapshot.facilities.map((facility) => ({ ...facility, isDemoScenario: false })),
+    }
+    const findings = buildScenarioFindings(empty)
+    expect([findings.stockout, findings.expiry, findings.transfer]).toEqual([null, null, null])
+    expect(findings.medicineLines[0]).toMatch(/: no transfer needed\.$/)
+  })
+
   it('loads the scenario with one click', () => {
     const onLoad = vi.fn()
     render(<DemoScenarioPanel snapshot={snapshot} isMutating={false} onLoad={onLoad} />)
@@ -89,6 +112,25 @@ describe('feature sections', () => {
     texts.forEach((text) => expect(text.purpose.endsWith('.')).toBe(true))
     expect(texts[0]!.problem).toMatch(/\d+ critical and \d+ high/)
     expect(texts[1]!.problem).toMatch(/\d+ units across \d+ batches/)
+  })
+
+  it('gives the same five features in Hindi with the engine numbers', () => {
+    const stats = buildFeatureStats(snapshot)
+    const texts = Object.values(FEATURE_COPY.hi.features).map((build) => build(stats))
+    expect(texts).toHaveLength(5)
+    texts.forEach((text) => expect(text.title).toMatch(/[\u0900-\u097F]/))
+    expect(texts[0]!.problem).toContain(`${stats.stockout.critical} गंभीर`)
+    expect(FEATURE_COPY.hi.badge(2)).toBe('मुख्य सुविधा 2 / 5')
+  })
+
+  it('states that nothing is at risk when the network has no forecasts or expiring stock', () => {
+    const quiet = { ...snapshot, forecasts: [], expiryAssessments: [] }
+    const stats = buildFeatureStats(quiet)
+    for (const locale of ['en', 'hi'] as const) {
+      const { stockout, expiry } = FEATURE_COPY[locale].features
+      expect(stockout(stats).problem).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+      expect(expiry(stats).problem).not.toMatch(/LOT-/)
+    }
   })
 
   it('shows procurement formula inputs and the transfer-first statement', () => {

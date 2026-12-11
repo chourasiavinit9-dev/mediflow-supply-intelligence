@@ -59,6 +59,29 @@ describe('MediFlow accessible UI components', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'MediFlow' })).toBeInTheDocument()
     expect(screen.getByRole('note')).toHaveTextContent(/Decision support only/i)
     expect(screen.getByRole('button', { name: /Authorised Approver/i })).toBeInTheDocument()
+    expect(screen.getByText(/1 critical shortage · \d+ proposed transfers/)).toBeInTheDocument()
+    expect(screen.queryByText(/pending proposals/i)).not.toBeInTheDocument()
+  })
+
+  it('uses singular nouns in overview when single counts occur', () => {
+    const snap = makeSnapshot('PHARMACIST')
+    snap.facilities = snap.facilities.slice(0, 1)
+    snap.medicines = snap.medicines.slice(0, 1)
+    snap.proposals = snap.proposals.slice(0, 1)
+    render(
+      <HeroSection
+        copy={UI_COPY.en}
+        locale="en"
+        snapshot={snap}
+        isMutating={false}
+        firebaseReady={false}
+        onSwitchRole={vi.fn()}
+        onSignInGoogle={vi.fn()}
+      />
+    )
+    expect(screen.getByText('1 critical shortage · 1 proposed transfer')).toBeInTheDocument()
+    expect(screen.getByText('1 facility')).toBeInTheDocument()
+    expect(screen.getByText('1 medicine')).toBeInTheDocument()
   })
 
   it('announces AI explanation output via polite live status region', () => {

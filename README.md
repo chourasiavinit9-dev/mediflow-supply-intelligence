@@ -91,7 +91,7 @@ npm run dev                  # http://localhost:3000
 
 ```bash
 npm run lint && npm run typecheck && npm run format:check && npm run check:exports
-npm run test:coverage        # Vitest: 216 tests in 27 files
+npm run test:coverage        # Vitest: 218 tests in 27 files
 npm run build && npm run test:e2e   # Playwright + axe: 10 tests against next start
 npm run smoke                # boots the production build, probes key routes
 ```
@@ -124,7 +124,7 @@ Next.js 16 (App Router, `src/proxy.ts` nonce CSP), React 19, TypeScript 5 `stric
 | Code Quality      | [CODE_QUALITY.md](CODE_QUALITY.md)           | 93 source files, longest 239 lines, longest function 25, max complexity 10, 0 `any`, 0 clones, 0 lint warnings |
 | Security          | [SECURITY.md](SECURITY.md)                   | Signed sessions, Zod on every input and AI output, nonce CSP, deny-all rules, rate limits                      |
 | Efficiency        | [EFFICIENCY.md](EFFICIENCY.md)               | 1 AI call per action, SHA-256 keyed cache, lazy panels, inline SVG                                             |
-| Testing           | [TESTING.md](TESTING.md)                     | 216 unit tests (96.28% lines, 89.98% branches), 10 E2E tests, smoke, CI                                        |
+| Testing           | [TESTING.md](TESTING.md)                     | 218 unit tests (96.28% lines, 89.94% branches), 10 E2E tests, smoke, CI                                        |
 | Accessibility     | [ACCESSIBILITY.md](ACCESSIBILITY.md)         | WCAG 2.2 AA via axe: 0 violations at desktop, 320 px and Hindi                                                 |
 | Problem Alignment | [PROBLEM_ALIGNMENT.md](PROBLEM_ALIGNMENT.md) | Every requirement quoted and mapped to a UI location, files and a test                                         |
 
@@ -140,7 +140,7 @@ Counts come from Vitest's own report (`npx vitest run --reporter=json`), Vitest 
 | Engine and scenario         | [engine.test.ts](tests/engine.test.ts)                                 | A/B/C forecast, expiry and surplus from the real engine                                                                    | 5       | ✅ 5 / 5 passed         |
 | Engine and scenario         | [transferMatcher.test.ts](tests/transferMatcher.test.ts)               | All six transfer checks, each with a rejected candidate; ranking and FEFO batch choice                                     | 12      | ✅ 12 / 12 passed       |
 | Engine and scenario         | [forwardRisk.test.ts](tests/forwardRisk.test.ts)                       | 14-day timeline, reorder point, demand-trend band, AI number check                                                         | 9       | ✅ 9 / 9 passed         |
-| Engine and scenario         | [scenario.test.tsx](tests/scenario.test.tsx)                           | Exact A/B/C table and findings, five feature intros (EN and HI), procurement inputs                                        | 12      | ✅ 12 / 12 passed       |
+| Engine and scenario         | [scenario.test.tsx](tests/scenario.test.tsx)                           | Exact A/B/C table and findings, five feature intros (EN and HI), procurement inputs                                        | 13      | ✅ 13 / 13 passed       |
 | Engine and scenario         | [decisionPolicy.test.ts](tests/decisionPolicy.test.ts)                 | Role access and the rejected-repeat guard                                                                                  | 3       | ✅ 3 / 3 passed         |
 | Features added in attempt 2 | [networkGrid.test.tsx](tests/networkGrid.test.tsx)                     | Network grid: seeded A/B/C units, every facility, icon and text risk, soonest lot                                          | 4       | ✅ 4 / 4 passed         |
 | Features added in attempt 2 | [expiryWastage.test.tsx](tests/expiryWastage.test.tsx)                 | Avoidable wastage; B to A prevents 22 of 30 units; no double counting; card wording                                        | 9       | ✅ 9 / 9 passed         |
@@ -158,12 +158,12 @@ Counts come from Vitest's own report (`npx vitest run --reporter=json`), Vitest 
 | Data, AI and utilities      | [firestoreStore.test.ts](tests/firestoreStore.test.ts)                 | Firestore adapter: seed, version upgrade, reset after approval, batching, AI cache                                         | 8       | ✅ 8 / 8 passed         |
 | Data, AI and utilities      | [aiPrompts.test.ts](tests/aiPrompts.test.ts)                           | Rule-based answer for every branch; prompt carries only engine facts                                                       | 6       | ✅ 6 / 6 passed         |
 | Data, AI and utilities      | [utilities.test.ts](tests/utilities.test.ts)                           | Date maths, hashing, rounding, typed errors                                                                                | 5       | ✅ 5 / 5 passed         |
-| UI and accessibility        | [components.test.tsx](tests/components.test.tsx)                       | Landmarks, aria-live regions, labelled controls                                                                            | 5       | ✅ 5 / 5 passed         |
+| UI and accessibility        | [components.test.tsx](tests/components.test.tsx)                       | Landmarks, aria-live regions, labelled controls                                                                            | 6       | ✅ 6 / 6 passed         |
 | UI and accessibility        | [componentsInteraction.test.tsx](tests/componentsInteraction.test.tsx) | Icon-plus-text badges, language and motion toggles, tables                                                                 | 10      | ✅ 10 / 10 passed       |
 | UI and accessibility        | [panelsInteraction.test.tsx](tests/panelsInteraction.test.tsx)         | Decision bar (reason before Reject), request form, explain console                                                         | 9       | ✅ 9 / 9 passed         |
 | UI and accessibility        | [clientState.test.tsx](tests/clientState.test.tsx)                     | API client errors and the state hook                                                                                       | 10      | ✅ 10 / 10 passed       |
 | UI and accessibility        | [languageOfParts.test.tsx](tests/languageOfParts.test.tsx)             | English-only parts marked lang="en" in the Hindi view                                                                      | 3       | ✅ 3 / 3 passed         |
-| **Unit and API total**      | 27 files                                                               | `npm run test:coverage` (statements 95.16%, branches 89.98%, lines 96.28%)                                                 | **216** | ✅ **216 / 216 passed** |
+| **Unit and API total**      | 27 files                                                               | `npm run test:coverage` (statements 95.16%, branches 89.94%, lines 96.28%)                                                 | **218** | ✅ **218 / 218 passed** |
 | **End-to-end**              | [mediflow.spec.ts](tests/e2e/mediflow.spec.ts)                         | Playwright against the production build: A/B/C demo, grid, charts, approvals, axe WCAG 2.2 AA at desktop, 320 px and Hindi | **10**  | ✅ **10 / 10 passed**   |
 
 Also run on every push by [CI](.github/workflows/ci.yml): lint (0 warnings), typecheck, Prettier, knip, production build and `npm audit` (0 vulnerabilities).

@@ -1,26 +1,27 @@
 // Cross-facility visibility: one medicine x facility grid with units, cover, risk icon and text, and soonest expiry.
 import type { DashboardSnapshot } from '@/lib/types'
 import { RiskBadge } from './badges'
+import { countLabel } from './copy'
 import { buildNetworkGrid, type NetworkCell, type NetworkRow } from './networkGrid'
 import { DataTable, PanelCard } from './PanelPrimitives'
 
 const CELL = 'px-3 py-2.5 align-top text-xs'
 
 function coverText(daysOfCover: number | null): string {
-  return daysOfCover === null ? 'no recorded use' : `${daysOfCover} days of cover`
+  return daysOfCover === null ? 'no recorded use' : `${countLabel(daysOfCover, 'day')} of cover`
 }
 
 function GridCell({ cell }: { cell: NetworkCell }) {
   return (
     <td className={CELL}>
-      <p className="text-sm font-extrabold text-gray-950">{cell.units} units</p>
+      <p className="text-sm font-extrabold text-gray-950">{countLabel(cell.units, 'unit')}</p>
       <p className="text-gray-800">{coverText(cell.daysOfCover)}</p>
       <div className="my-1">
         <RiskBadge level={cell.riskLevel} />
       </div>
       <p className="text-gray-800">
         {cell.soonestBatch
-          ? `Soonest expiry: ${cell.soonestBatch.lotNumber}, ${cell.soonestBatch.expiryDate} (${cell.soonestBatch.daysToExpiry} days)`
+          ? `Soonest expiry: ${cell.soonestBatch.lotNumber}, ${cell.soonestBatch.expiryDate} (${countLabel(cell.soonestBatch.daysToExpiry, 'day')})`
           : 'No unexpired batch'}
       </p>
     </td>

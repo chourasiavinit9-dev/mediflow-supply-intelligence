@@ -136,3 +136,13 @@ export const SCENARIO_PRESETS = [
     question: 'Explain how Facility C surplus resolves Medicine Z shortage at Facility A.',
   },
 ] as const
+
+/** Formats a numeric count with the right singular or plural noun. */
+export function countLabel(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : plural}`
+}
+
+/** Picks singular (`count === 1`) or plural phrasing for surrounding copy. */
+export function chooseForm(count: number, singular: string, plural: string): string {
+  return count === 1 ? singular : plural
+}

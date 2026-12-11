@@ -3,7 +3,7 @@
 
 import { DISCLAIMER_TEXT } from '@/lib/constants'
 import type { ActorRole, DashboardSnapshot } from '@/lib/types'
-import { ROLE_OPTIONS, type LocaleCode, type UiCopy } from './copy'
+import { countLabel, ROLE_OPTIONS, type LocaleCode, type UiCopy } from './copy'
 
 interface HeroSectionProps {
   copy: UiCopy
@@ -94,7 +94,7 @@ function RoleSwitcherBar(props: RoleBarProps) {
   )
 }
 
-function HeroMainCard(params: { copy: UiCopy; criticalCount: number; pendingCount: number }) {
+function HeroMainCard(params: { copy: UiCopy; criticalCount: number; proposedCount: number }) {
   return (
     <div className="flex flex-col justify-between rounded-3xl bg-[#c8fa1e] p-7 text-gray-950 shadow-sm lg:col-span-7">
       <div className="flex items-start justify-between gap-4">
@@ -103,7 +103,8 @@ function HeroMainCard(params: { copy: UiCopy; criticalCount: number; pendingCoun
       </div>
       <p className="mt-3 text-base font-bold sm:text-lg">{params.copy.tagline}</p>
       <p className="mt-3 text-sm font-semibold text-gray-900">
-        {params.criticalCount} critical shortages · {params.pendingCount} pending proposals
+        {countLabel(params.criticalCount, 'critical shortage')} ·{' '}
+        {countLabel(params.proposedCount, 'proposed transfer')}
       </p>
     </div>
   )
@@ -123,8 +124,8 @@ function StatPills({ labels }: { labels: string[] }) {
 
 function WhatIsCard(params: { copy: UiCopy; facilityCount: number; medicineCount: number }) {
   const pills = [
-    `${params.facilityCount} facilities`,
-    `${params.medicineCount} medicines`,
+    countLabel(params.facilityCount, 'facility', 'facilities'),
+    countLabel(params.medicineCount, 'medicine'),
     HISTORY_PILL,
   ]
   return (
@@ -141,16 +142,15 @@ function WhatIsCard(params: { copy: UiCopy; facilityCount: number; medicineCount
 function summarizeOverview(snapshot: DashboardSnapshot) {
   return {
     criticalCount: snapshot.forecasts.filter((f) => f.riskLevel === 'CRITICAL').length,
-    pendingCount: snapshot.proposals.filter((p) => p.status === 'PROPOSED').length,
+    proposedCount: snapshot.proposals.filter((p) => p.status === 'PROPOSED').length,
   }
 }
 
 export function HeroSection(props: HeroSectionProps) {
-  const { criticalCount, pendingCount } = summarizeOverview(props.snapshot)
   return (
     <section id="overview" aria-label="Overview" className="mb-6">
       <div className="grid gap-5 lg:grid-cols-12">
-        <HeroMainCard copy={props.copy} criticalCount={criticalCount} pendingCount={pendingCount} />
+        <HeroMainCard {...summarizeOverview(props.snapshot)} copy={props.copy} />
         <WhatIsCard
           copy={props.copy}
           facilityCount={props.snapshot.facilities.length}

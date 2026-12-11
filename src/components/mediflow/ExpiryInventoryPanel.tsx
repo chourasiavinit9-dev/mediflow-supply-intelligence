@@ -4,6 +4,7 @@
 import { useState, type ReactNode } from 'react'
 import type { BatchExpiryAssessment, Facility, Medicine, TransferProposal } from '@/lib/types'
 import { ExpiryActionBadge } from './badges'
+import { countLabel } from './copy'
 import { LabeledSelect, type SelectOption } from './FormFields'
 import { buildNameLookup, nameOf } from './nameLookup'
 import { DataTable, PanelCard } from './PanelPrimitives'
@@ -60,7 +61,7 @@ function ExpiryRow(params: ExpiryRowProps) {
         <ExpiryActionBadge action={item.action} />
       </td>
       <td className={`${CELL} font-bold text-emerald-900`}>
-        {params.preventedUnits > 0 ? `${params.preventedUnits} units` : 'None proposed'}
+        {params.preventedUnits > 0 ? countLabel(params.preventedUnits, 'unit') : 'None proposed'}
       </td>
     </tr>
   )
@@ -85,9 +86,10 @@ function WastageBanner({ summary }: { summary: WastageSummary }) {
       lang="en"
       className="mt-4 rounded-2xl bg-amber-100 px-4 py-3 text-sm font-bold text-amber-950"
     >
-      Avoidable wastage: {summary.avoidableUnits} units (about ${summary.avoidableCostUsd}) across{' '}
-      {summary.atRiskBatches} batches. Proposed transfers would prevent {summary.preventedUnits}{' '}
-      units, leaving {summary.remainingUnits} units at risk.
+      Avoidable wastage: {countLabel(summary.avoidableUnits, 'unit')} (about $
+      {summary.avoidableCostUsd}) across {countLabel(summary.atRiskBatches, 'batch', 'batches')}.{' '}
+      Proposed transfers would prevent {countLabel(summary.preventedUnits, 'unit')}, leaving{' '}
+      {countLabel(summary.remainingUnits, 'unit')} at risk.
     </p>
   )
 }

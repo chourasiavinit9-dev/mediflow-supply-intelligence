@@ -1,5 +1,6 @@
 // Pure builder of the A/B/C worked example (stock matrix and plain-language findings) from the live snapshot.
 import type { DashboardSnapshot, Facility, Medicine, TransferProposal } from '@/lib/types'
+import { countLabel } from './copy'
 
 export interface ScenarioMatrix {
   facilities: Facility[]
@@ -53,7 +54,7 @@ function describeStockout(snapshot: DashboardSnapshot, ids: Set<string>): string
     .sort((a, b) => (a.daysOfCover ?? 0) - (b.daysOfCover ?? 0))[0]
   if (!first || first.daysOfCover === null) return null
   const days = Math.round(first.daysOfCover)
-  return `${facilityLabel(snapshot, first.facilityId)} runs out of ${medicineLabel(snapshot, first.medicineId)} in about ${days} days (predicted ${first.predictedStockoutDate}).`
+  return `${facilityLabel(snapshot, first.facilityId)} runs out of ${medicineLabel(snapshot, first.medicineId)} in about ${countLabel(days, 'day')} (predicted ${first.predictedStockoutDate}).`
 }
 
 function leadProposal(snapshot: DashboardSnapshot, ids: Set<string>): TransferProposal | undefined {
@@ -68,7 +69,7 @@ function describeExpiry(snapshot: DashboardSnapshot, ids: Set<string>): string |
     .sort((a, b) => b.atRiskUnits - a.atRiskUnits)
   const chosen = atRisk.find((e) => e.batchId === donorBatchId) ?? atRisk[0]
   if (!chosen) return null
-  return `${facilityLabel(snapshot, chosen.facilityId)} has ${chosen.atRiskUnits} units of ${medicineLabel(snapshot, chosen.medicineId)} at risk of expiring (lot ${chosen.lotNumber}, ${chosen.daysToExpiry} days left).`
+  return `${facilityLabel(snapshot, chosen.facilityId)} has ${countLabel(chosen.atRiskUnits, 'unit')} of ${medicineLabel(snapshot, chosen.medicineId)} at risk of expiring (lot ${chosen.lotNumber}, ${countLabel(chosen.daysToExpiry, 'day')} left).`
 }
 
 function describeTransfer(snapshot: DashboardSnapshot, ids: Set<string>): string | null {
@@ -76,7 +77,7 @@ function describeTransfer(snapshot: DashboardSnapshot, ids: Set<string>): string
   if (!top) return null
   const donor = facilityLabel(snapshot, top.donorFacilityId)
   const recipient = facilityLabel(snapshot, top.recipientFacilityId)
-  return `Proposal: move ${top.quantity} units of ${medicineLabel(snapshot, top.medicineId)} from ${donor} to ${recipient}; ${top.expiryAfterArrivalDays} days of shelf life remain on arrival, ${donor} keeps ${top.donorCoverAfterDays} days of cover, ${top.transitHours} h transit. Pending an authorised approver; never executed automatically.`
+  return `Proposal: move ${countLabel(top.quantity, 'unit')} of ${medicineLabel(snapshot, top.medicineId)} from ${donor} to ${recipient}; ${countLabel(top.expiryAfterArrivalDays, 'day')} of shelf life remain on arrival, ${donor} keeps ${countLabel(top.donorCoverAfterDays, 'day')} of cover, ${top.transitHours} h transit. Pending an authorised approver; never executed automatically.`
 }
 
 function describeMedicine(

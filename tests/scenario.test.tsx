@@ -133,6 +133,40 @@ describe('feature sections', () => {
     }
   })
 
+  it('inflects singular nouns and uses proposed transfer wording when counts are one', () => {
+    const singularStats = {
+      stockout: {
+        critical: 1,
+        high: 1,
+        earliest: { facility: 'Facility A', medicine: 'Medicine X', days: 1, date: '2026-12-11' },
+      },
+      expiry: {
+        atRiskUnits: 1,
+        batches: 1,
+        worst: { facility: 'Facility B', lot: 'LOT-BX1', units: 1, daysToExpiry: 1 },
+      },
+      redistribution: { pending: 1, units: 1, blocked: 1 },
+      procurement: { items: 1, transferFirst: 1, supplierOrders: 1 },
+      ai: { shortages: 1 },
+    }
+    expect(FEATURE_COPY.en.features.stockout(singularStats).problem).toContain('1 high risk;')
+    expect(FEATURE_COPY.en.features.expiry(singularStats).problem).toContain(
+      '1 unit across 1 batch is at risk'
+    )
+    expect(FEATURE_COPY.en.features.redistribution(singularStats).problem).toContain(
+      '1 proposed transfer would move 1 unit; 1 candidate was blocked'
+    )
+    expect(FEATURE_COPY.en.features.procurement(singularStats).problem).toContain(
+      '1 facility is at its reorder point; 1 can be solved by transfer first, 1 needs a supplier order.'
+    )
+    expect(FEATURE_COPY.en.features.ai(singularStats).problem).toContain(
+      '1 high-risk facility and medicine pair can be explained'
+    )
+    expect(FEATURE_COPY.hi.features.redistribution(singularStats).problem).toContain(
+      '1 प्रस्तावित ट्रांसफ़र 1 इकाई ले जाएगा'
+    )
+  })
+
   it('shows procurement formula inputs and the transfer-first statement', () => {
     render(
       <ProcurementAuditPanel

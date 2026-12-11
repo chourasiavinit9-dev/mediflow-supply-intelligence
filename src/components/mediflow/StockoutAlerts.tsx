@@ -1,6 +1,7 @@
 // Alerts ordered by days to stockout so the next shortage is always at the top.
 import type { Facility, Medicine, StockForecast } from '@/lib/types'
 import { RiskBadge } from './badges'
+import { countLabel } from './copy'
 import { ForecastEvidenceChart } from './ForecastEvidenceChart'
 import { buildNameLookup, nameOf, type NameLookup } from './nameLookup'
 
@@ -30,7 +31,7 @@ function AlertRow({ alert, names }: { alert: StockForecast; names: NameLookup })
           {facility} · {medicine}
         </span>
         <span>
-          runs out in {alert.daysOfCover} days ({alert.predictedStockoutDate})
+          runs out in {countLabel(alert.daysOfCover ?? 0, 'day')} ({alert.predictedStockoutDate})
         </span>
       </div>
       <ForecastEvidenceChart

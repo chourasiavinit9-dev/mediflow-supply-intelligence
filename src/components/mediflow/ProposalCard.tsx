@@ -6,6 +6,7 @@ import { INPUT_LIMITS } from '@/lib/constants'
 import type { TransferProposal } from '@/lib/types'
 import { ProposalStatusBadge } from './badges'
 import { ConstraintChecklist } from './ConstraintChecklist'
+import { countLabel } from './copy'
 import { describeWastagePrevented } from './wastageSummary'
 
 export type DecideHandler = (id: string, decision: 'APPROVED' | 'REJECTED', note: string) => void
@@ -97,7 +98,7 @@ function ProposalHeading(params: { proposal: TransferProposal; route: string; me
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="text-base font-extrabold text-gray-950">
-        {params.route} · {proposal.quantity} units {params.medicine}
+        {params.route} · {countLabel(proposal.quantity, 'unit')} {params.medicine}
       </h3>
       <div className="flex items-center gap-2">
         <span className="rounded-full bg-[#c8fa1e] px-3 py-1 text-xs font-extrabold text-gray-950">
@@ -124,11 +125,14 @@ function ProposalFacts(params: ProposalFactsProps) {
       <li>
         Transport check: {proposal.distanceKm} km, {proposal.transitHours} h in transit
       </li>
-      <li>Expiry check: {proposal.expiryAfterArrivalDays} days of shelf life left after arrival</li>
       <li>
-        {params.donorName} keeps {proposal.donorCoverAfterDays} days of cover
+        Expiry check: {countLabel(proposal.expiryAfterArrivalDays, 'day')} of shelf life left after
+        arrival
       </li>
-      <li>Recipient cover after transfer: {proposal.recipientCoverAfterDays} days</li>
+      <li>
+        {params.donorName} keeps {countLabel(proposal.donorCoverAfterDays, 'day')} of cover
+      </li>
+      <li>Recipient cover after transfer: {countLabel(proposal.recipientCoverAfterDays, 'day')}</li>
       <li>{describeWastagePrevented({ status: proposal.status, ...params })}</li>
     </ul>
   )

@@ -193,7 +193,9 @@ test.describe('MediFlow E2E and Accessibility', () => {
     await page.keyboard.press('Tab')
     await expect(page.getByRole('link', { name: /skip to/i })).toBeFocused()
 
+    await page.getByRole('button', { name: 'Load demo scenario' }).click()
     await page.getByRole('button', { name: /Hospital Pharmacist/i }).click()
+    await expect(page.getByText('1 critical shortage · 5 proposed transfers')).toBeVisible()
     await expect(
       page.locator('#proposals').getByText('Switch to Authorised Approver').first()
     ).toBeVisible()

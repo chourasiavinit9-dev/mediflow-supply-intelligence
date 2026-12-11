@@ -1,6 +1,7 @@
 // Interaction tests for the proposals panel (decisions, request form, checklist) and the explain console.
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { DemoScenarioPanel } from '@/components/mediflow/DemoScenarioPanel'
 import { ExplainConsole } from '@/components/mediflow/ExplainConsole'
 import ProposalsPanel from '@/components/mediflow/ProposalsPanel'
 import { UI_COPY } from '@/components/mediflow/copy'
@@ -153,6 +154,57 @@ describe('ProposalsPanel interactions', () => {
       'Transfer blocked: Donor keeps safety stock'
     )
     expect(screen.getByText(/is already PROPOSED; submitting adds another request/)).toBeVisible()
+  })
+
+  it('shows immediate pending labels on busy mutations across demo, create, and decide controls', () => {
+    const { rerender } = render(
+      <ProposalsPanel
+        {...baseProps}
+        actorRole="SUPPLY_MANAGER"
+        isMutating
+        busyAction="create"
+        onDecide={vi.fn()}
+        onCreate={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Submitting...' })).toBeDisabled()
+
+    rerender(
+      <ProposalsPanel
+        {...baseProps}
+        actorRole="APPROVER"
+        isMutating
+        busyAction="decide"
+        onDecide={vi.fn()}
+        onCreate={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Saving decision...')
+
+    render(
+      <DemoScenarioPanel
+        snapshot={{
+          ...dataset,
+          actor: {
+            uid: 'u',
+            email: 'e@x.com',
+            name: 'Mgr',
+            role: 'SUPPLY_MANAGER',
+            facilityId: null,
+            authSource: 'demo',
+          },
+          forecasts: [],
+          expiryAssessments: [],
+          procurementPlan: [],
+          blockedTransfers: [],
+          stateHash: 'h',
+        }}
+        isMutating
+        isLoadingDemo
+        onLoad={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Loading scenario...' })).toBeDisabled()
   })
 })
 

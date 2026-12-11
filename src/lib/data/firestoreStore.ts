@@ -21,6 +21,7 @@ import {
 
 /** Newest audit entries returned with the dashboard. */
 const AUDIT_LOG_READ_LIMIT = 100
+const verifiedSeedDbs = new WeakSet<Firestore>()
 
 async function requireFirestore(): Promise<Firestore> {
   const db = await getAdminFirestore()
@@ -34,21 +35,20 @@ function sortProposals(items: TransferProposal[]): TransferProposal[] {
   )
 }
 
-/** Seeds an empty database, replaces records left by an older seed version, then reads the live records. */
-async function ensureSeededFirestore(): Promise<NetworkDataset> {
-  const db = await requireFirestore()
-  const metaSnap = await db.collection('meta').doc('seed').get()
-  const base = buildSeededDataset()
-  if (!metaSnap.exists) {
-    await writeInitialSeed(db, base)
-    return base
-  }
-  if (metaSnap.data()?.version !== DEMO_SEED_VERSION) await restoreSeedRecords(db, base)
-  const [batchesSnap, proposalsSnap, logsSnap] = await Promise.all([
+function readCollections(db: Firestore) {
+  return Promise.all([
     db.collection('batches').get(),
     db.collection('proposals').get(),
     db.collection('audit_logs').orderBy('timestamp', 'desc').limit(AUDIT_LOG_READ_LIMIT).get(),
   ])
+}
+
+type CollectionSnaps = Awaited<ReturnType<typeof readCollections>>
+
+function parseDataset(
+  base: NetworkDataset,
+  [batchesSnap, proposalsSnap, logsSnap]: CollectionSnaps
+) {
   return {
     ...base,
     batches: batchesSnap.docs.map((doc) => StoredBatchSchema.parse(doc.data())),
@@ -59,10 +59,33 @@ async function ensureSeededFirestore(): Promise<NetworkDataset> {
   }
 }
 
+/** Seeds an empty database, replaces records left by an older seed version, then reads the live records. */
+async function ensureSeededFirestore(): Promise<NetworkDataset> {
+  const db = await requireFirestore()
+  const base = buildSeededDataset()
+  if (verifiedSeedDbs.has(db)) return parseDataset(base, await readCollections(db))
+  const [metaSnap, snaps] = await Promise.all([
+    db.collection('meta').doc('seed').get(),
+    readCollections(db),
+  ])
+  verifiedSeedDbs.add(db)
+  if (!metaSnap.exists) {
+    await writeInitialSeed(db, base)
+    return base
+  }
+  if (metaSnap.data()?.version !== DEMO_SEED_VERSION) {
+    await restoreSeedRecords(db, base)
+    return parseDataset(base, await readCollections(db))
+  }
+  return parseDataset(base, snaps)
+}
+
 export const firestoreDataStore: SupplyDataStore = {
   /** Restores the simulated stock and proposals; the audit log keeps every earlier entry. */
   async resetDemoData(): Promise<void> {
-    await restoreSeedRecords(await requireFirestore(), buildSeededDataset())
+    const db = await requireFirestore()
+    await restoreSeedRecords(db, buildSeededDataset())
+    verifiedSeedDbs.add(db)
   },
 
   async getDataset(): Promise<NetworkDataset> {

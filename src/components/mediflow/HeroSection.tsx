@@ -10,6 +10,7 @@ interface HeroSectionProps {
   locale: LocaleCode
   snapshot: DashboardSnapshot
   isMutating: boolean
+  pendingRole?: ActorRole | null
   firebaseReady: boolean
   onSwitchRole: (role: ActorRole) => void
   onSignInGoogle: () => void
@@ -17,7 +18,7 @@ interface HeroSectionProps {
 
 type RoleBarProps = Pick<
   HeroSectionProps,
-  'snapshot' | 'isMutating' | 'firebaseReady' | 'onSwitchRole' | 'onSignInGoogle'
+  'snapshot' | 'isMutating' | 'pendingRole' | 'firebaseReady' | 'onSwitchRole' | 'onSignInGoogle'
 >
 
 const HISTORY_PILL = '90-day history'
@@ -56,13 +57,14 @@ function RoleButton(params: {
 }
 
 function RoleButtons(props: RoleBarProps) {
+  const activeRole = props.pendingRole ?? props.snapshot.actor.role
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Demo role switcher">
       {ROLE_OPTIONS.map((option) => (
         <RoleButton
           key={option.role}
           option={option}
-          isActive={props.snapshot.actor.role === option.role}
+          isActive={activeRole === option.role}
           disabled={props.isMutating}
           onSelect={props.onSwitchRole}
         />
@@ -86,6 +88,7 @@ function RoleSwitcherBar(props: RoleBarProps) {
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-violet-800">
           Verified Session ({props.snapshot.actor.authSource})
+          {props.pendingRole ? ' · Switching role...' : ''}
         </p>
         <p className="text-sm font-bold text-gray-950">{props.snapshot.actor.name}</p>
       </div>

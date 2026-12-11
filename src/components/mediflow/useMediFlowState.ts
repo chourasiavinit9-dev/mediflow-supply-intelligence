@@ -10,40 +10,64 @@ import type {
   DashboardSnapshot,
   TransferProposal,
 } from '@/lib/types'
-import { fetchAiExplanation, fetchDashboardSnapshot, postJson } from './apiClient'
+import { extractSnapshot, fetchAiExplanation, fetchDashboardSnapshot, postJson } from './apiClient'
 import { countLabel, type LocaleCode } from './copy'
 import { useDemoScenario } from './useDemoScenario'
+
+export type BusyAction = 'role' | 'demo' | 'create' | 'decide' | 'google' | null
 
 export interface ProposalNotice {
   kind: 'ok' | 'error'
   text: string
 }
 
+interface MutationOptions {
+  method?: string
+  action?: Exclude<BusyAction, null>
+  skipRefresh?: boolean
+}
+
 type SetError = (message: string | null) => void
-type SetBusy = (isBusy: boolean) => void
+type SetBusyAction = (action: BusyAction) => void
 type SetNotice = (notice: ProposalNotice | null) => void
+type SetSnapshot = (snapshot: DashboardSnapshot) => void
 type RefreshSnapshot = () => Promise<void>
-type RunMutation = (url: string, body: unknown, method?: string) => Promise<unknown>
+type RunMutation = (url: string, body: unknown, options?: MutationOptions) => Promise<unknown>
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
 }
 
-async function executeMutation(params: {
+async function syncSnapshotAfterMutation(params: {
+  result: unknown
+  options?: MutationOptions
+  setSnapshot: SetSnapshot
+  refresh: RefreshSnapshot
+}): Promise<void> {
+  if (params.options?.skipRefresh) return
+  const inline = extractSnapshot(params.result)
+  if (inline) params.setSnapshot(inline)
+  else await params.refresh()
+}
+
+interface MutationParams {
   url: string
   body: unknown
-  method: string
+  options?: MutationOptions
+  setSnapshot: SetSnapshot
   refresh: RefreshSnapshot
   setError: SetError
-  setBusy: SetBusy
+  setBusyAction: SetBusyAction
   setNotice: SetNotice
-}): Promise<unknown> {
+}
+
+async function executeMutation(params: MutationParams): Promise<unknown> {
   params.setError(null)
   params.setNotice(null)
-  params.setBusy(true)
+  params.setBusyAction(params.options?.action ?? 'role')
   try {
-    const result = await postJson(params.url, params.body, params.method)
-    await params.refresh()
+    const result = await postJson(params.url, params.body, params.options?.method ?? 'POST')
+    await syncSnapshotAfterMutation({ ...params, result })
     return result
   } catch (error) {
     const message = errorText(error, 'Operation failed')
@@ -51,27 +75,42 @@ async function executeMutation(params: {
     if (params.url.startsWith('/api/proposals')) params.setNotice({ kind: 'error', text: message })
     return null
   } finally {
-    params.setBusy(false)
+    params.setBusyAction(null)
   }
 }
 
-function useRunner(
-  refresh: RefreshSnapshot,
-  setError: SetError,
-  setBusy: SetBusy,
+function useRunner(params: {
+  setSnapshot: SetSnapshot
+  refresh: RefreshSnapshot
+  setError: SetError
+  setBusyAction: SetBusyAction
   setNotice: SetNotice
-): RunMutation {
+}): RunMutation {
+  const { setSnapshot, refresh, setError, setBusyAction, setNotice } = params
   return useCallback(
-    (url: string, body: unknown, method = 'POST') =>
-      executeMutation({ url, body, method, refresh, setError, setBusy, setNotice }),
-    [refresh, setBusy, setError, setNotice]
+    (url: string, body: unknown, options?: MutationOptions) =>
+      executeMutation({
+        url,
+        body,
+        options,
+        setSnapshot,
+        refresh,
+        setError,
+        setBusyAction,
+        setNotice,
+      }),
+    [setSnapshot, refresh, setBusyAction, setError, setNotice]
   )
 }
 
 function useGoogleSignIn(run: RunMutation, setError: SetError) {
   return useCallback(async () => {
     try {
-      await run('/api/auth/firebase', { idToken: await signInWithGoogleForToken() })
+      await run(
+        '/api/auth/firebase',
+        { idToken: await signInWithGoogleForToken() },
+        { action: 'google' }
+      )
     } catch (error) {
       setError(errorText(error, 'Google sign-in unavailable'))
     }
@@ -95,14 +134,18 @@ function createdNotice(result: unknown): ProposalNotice {
 function useProposalActions(run: RunMutation, setNotice: SetNotice) {
   const decideProposal = useCallback(
     async (id: string, decision: 'APPROVED' | 'REJECTED', note: string) => {
-      const result = await run(`/api/proposals/${id}`, { decision, note }, 'PATCH')
+      const result = await run(
+        `/api/proposals/${id}`,
+        { decision, note },
+        { method: 'PATCH', action: 'decide' }
+      )
       if (result) setNotice({ kind: 'ok', text: `${id} marked ${decision}.` })
     },
     [run, setNotice]
   )
   const createProposal = useCallback(
     async (input: ProposalCreateRequest) => {
-      const result = await run('/api/proposals', input)
+      const result = await run('/api/proposals', input, { action: 'create' })
       if (result) setNotice(createdNotice(result))
     },
     [run, setNotice]
@@ -110,16 +153,34 @@ function useProposalActions(run: RunMutation, setNotice: SetNotice) {
   return { decideProposal, createProposal }
 }
 
-function useMutationActions(refresh: RefreshSnapshot, setError: SetError, setBusy: SetBusy) {
-  const [proposalNotice, setProposalNotice] = useState<ProposalNotice | null>(null)
-  const run = useRunner(refresh, setError, setBusy, setProposalNotice)
-  const signInGoogle = useGoogleSignIn(run, setError)
+function useRoleSwitcher(run: RunMutation) {
+  const [pendingRole, setPendingRole] = useState<ActorRole | null>(null)
   const switchRole = useCallback(
-    (role: ActorRole, facilityId?: string) => run('/api/auth/demo', { role, facilityId }),
+    async (role: ActorRole, facilityId?: string) => {
+      setPendingRole(role)
+      try {
+        await run('/api/auth/demo', { role, facilityId }, { action: 'role' })
+      } finally {
+        setPendingRole(null)
+      }
+    },
     [run]
   )
+  return { pendingRole, switchRole }
+}
+
+function useMutationActions(params: {
+  setSnapshot: SetSnapshot
+  refresh: RefreshSnapshot
+  setError: SetError
+  setBusyAction: SetBusyAction
+}) {
+  const [proposalNotice, setProposalNotice] = useState<ProposalNotice | null>(null)
+  const run = useRunner({ ...params, setNotice: setProposalNotice })
+  const signInGoogle = useGoogleSignIn(run, params.setError)
+  const { pendingRole, switchRole } = useRoleSwitcher(run)
   const proposals = useProposalActions(run, setProposalNotice)
-  return { run, switchRole, signInGoogle, proposalNotice, ...proposals }
+  return { run, switchRole, pendingRole, signInGoogle, proposalNotice, ...proposals }
 }
 
 function useExplanationRequest(setError: SetError) {
@@ -170,13 +231,15 @@ function useSnapshot(initialSnapshot: DashboardSnapshot, hasCookie: boolean) {
       postJson('/api/auth/demo', { role: initialSnapshot.actor.role }).catch(() => undefined)
     }
   }, [hasCookie, initialSnapshot.actor.role])
-  return { snapshot, refresh }
+  return { snapshot, setSnapshot, refresh }
 }
 
 function useDemoLoader(run: RunMutation, explain: ReturnType<typeof useExplainState>) {
   return useDemoScenario({
-    runMutation: async (url, body) => {
-      await run(url, body)
+    runReset: async () =>
+      Boolean(await run('/api/demo/reset', {}, { action: 'demo', skipRefresh: true })),
+    runRoleSwitch: async (role) => {
+      await run('/api/auth/demo', { role }, { action: 'demo' })
     },
     selectTarget: (medicineId, facilityId) => {
       explain.setSelectedMedicine(medicineId)
@@ -186,25 +249,32 @@ function useDemoLoader(run: RunMutation, explain: ReturnType<typeof useExplainSt
   })
 }
 
-export function useMediFlowState(initialSnapshot: DashboardSnapshot, hasCookie: boolean) {
-  const { snapshot, refresh } = useSnapshot(initialSnapshot, hasCookie)
+function useUiPreferences() {
   const [locale, setLocale] = useState<LocaleCode>('en')
   const [motionPaused, setMotionPaused] = useState(false)
-  const [isMutating, setIsMutating] = useState(false)
+  return { locale, setLocale, motionPaused, setMotionPaused }
+}
+
+export function useMediFlowState(initialSnapshot: DashboardSnapshot, hasCookie: boolean) {
+  const { snapshot, setSnapshot, refresh } = useSnapshot(initialSnapshot, hasCookie)
+  const prefs = useUiPreferences()
+  const [busyAction, setBusyAction] = useState<BusyAction>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const { run, ...actions } = useMutationActions(refresh, setErrorMessage, setIsMutating)
+  const { run, ...actions } = useMutationActions({
+    setSnapshot,
+    refresh,
+    setError: setErrorMessage,
+    setBusyAction,
+  })
   const explainState = useExplainState(setErrorMessage)
-  const loadDemoScenario = useDemoLoader(run, explainState)
   return {
     snapshot,
-    locale,
-    setLocale,
-    motionPaused,
-    setMotionPaused,
-    isMutating,
+    ...prefs,
+    isMutating: busyAction !== null,
+    busyAction,
     errorMessage,
     firebaseReady: isFirebaseClientEnabled(),
-    loadDemoScenario,
+    loadDemoScenario: useDemoLoader(run, explainState),
     ...actions,
     ...explainState,
   }

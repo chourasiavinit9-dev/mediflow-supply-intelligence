@@ -28,9 +28,21 @@ async function commitInBatches(db: Firestore, writes: SeedWrite[]): Promise<void
   }
 }
 
-async function deletesForRestoredCollections(db: Firestore): Promise<SeedWrite[]> {
+async function deletesForRestoredCollections(
+  db: Firestore,
+  base: NetworkDataset
+): Promise<SeedWrite[]> {
+  const seedIds: Record<(typeof RESTORED_COLLECTIONS)[number], Set<string>> = {
+    batches: new Set(base.batches.map((b) => b.id)),
+    proposals: new Set(base.proposals.map((p) => p.id)),
+  }
   const snapshots = await Promise.all(RESTORED_COLLECTIONS.map((name) => db.collection(name).get()))
-  return snapshots.flatMap((snapshot) => snapshot.docs.map((doc) => ({ ref: doc.ref })))
+  return snapshots.flatMap((snapshot, index) => {
+    const name = RESTORED_COLLECTIONS[index]
+    if (!name) return []
+    const keep = seedIds[name]
+    return snapshot.docs.filter((doc) => !keep.has(doc.id)).map((doc) => ({ ref: doc.ref }))
+  })
 }
 
 function seedWrites(db: Firestore, base: NetworkDataset): SeedWrite[] {
@@ -46,9 +58,14 @@ function seedWrites(db: Firestore, base: NetworkDataset): SeedWrite[] {
 
 /** Replaces every stock batch and transfer proposal with the seeded A/B/C records; audit entries are kept. */
 export async function restoreSeedRecords(db: Firestore, base: NetworkDataset): Promise<void> {
-  const deletes = await deletesForRestoredCollections(db)
+  const deletes = await deletesForRestoredCollections(db, base)
+  const writes = seedWrites(db, base)
+  if (deletes.length + writes.length <= WRITES_PER_BATCH) {
+    await commitInBatches(db, [...deletes, ...writes])
+    return
+  }
   await commitInBatches(db, deletes)
-  await commitInBatches(db, seedWrites(db, base))
+  await commitInBatches(db, writes)
 }
 
 /** First run: writes the seeded records plus the seeded audit history. */

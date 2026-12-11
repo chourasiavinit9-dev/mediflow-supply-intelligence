@@ -15,6 +15,7 @@ interface TransferRequestFormProps {
   actorRole?: ActorRole
   actorFacilityId?: string | null
   isMutating: boolean
+  isSubmitting?: boolean
   onCreate: (input: ProposalCreateRequest) => void
 }
 
@@ -95,14 +96,14 @@ function pairHintFor(params: TransferRequestFormProps, form: RequestFormState): 
     : null
 }
 
-function SubmitButton({ disabled }: { disabled: boolean }) {
+function SubmitButton({ disabled, isSubmitting }: { disabled: boolean; isSubmitting?: boolean }) {
   return (
     <button
       type="submit"
       disabled={disabled}
       className="min-h-[44px] rounded-full bg-gray-950 px-5 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
     >
-      Request Transfer
+      {isSubmitting ? 'Submitting...' : 'Request Transfer'}
     </button>
   )
 }
@@ -121,7 +122,10 @@ export function TransferRequestForm(params: TransferRequestFormProps) {
         {fields.map((field) => (
           <LabeledSelect key={field.id} {...field} className={REQUEST_SELECT_CLASS} />
         ))}
-        <SubmitButton disabled={params.isMutating || form.donor === form.recipient} />
+        <SubmitButton
+          disabled={params.isMutating || form.donor === form.recipient}
+          isSubmitting={params.isSubmitting}
+        />
       </div>
       {hint ? <p className="mt-2 text-xs font-bold text-gray-900">{hint}</p> : null}
     </form>

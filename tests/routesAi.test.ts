@@ -88,4 +88,40 @@ describe('Explain route rule-based fallback and Gemini failover', () => {
     expect(secondJson.explanation.cached).toBe(true)
     expect(generateContentMock).toHaveBeenCalledTimes(2)
   })
+
+  it('skips models that return 404 until their missing-model TTL expires', async () => {
+    process.env.GEMINI_API_KEY = 'test-only-placeholder-key-not-real'
+    const valid = {
+      text: JSON.stringify({
+        summary: 'Facility A holds 5 units of Medicine X with ~4 days cover.',
+        whyShortage: 'Daily EWMA demand is 1.2 units/day while Facility B has near-expiry stock.',
+        affectedFacilities: ['FAC-A', 'FAC-B'],
+        recommendedActions: ['Approve B -> A transfer from LOT-BX1 before expiry.'],
+        expectedEffect: 'Cover at Facility A rises to 22.5 days after the transfer.',
+      }),
+    }
+    const notFoundError = Object.assign(new Error('Model not found'), { status: 404 })
+    generateContentMock
+      .mockRejectedValueOnce(notFoundError)
+      .mockResolvedValueOnce(valid)
+      .mockResolvedValueOnce(valid)
+
+    await postExplain(
+      makeRequest({
+        url: 'http://localhost/api/explain',
+        method: 'POST',
+        role: 'SUPPLY_MANAGER',
+        body: { medicineId: 'MED-X', recipientFacilityId: 'FAC-A', focusQuestion: 'Check 1' },
+      })
+    )
+    await postExplain(
+      makeRequest({
+        url: 'http://localhost/api/explain',
+        method: 'POST',
+        role: 'SUPPLY_MANAGER',
+        body: { medicineId: 'MED-X', recipientFacilityId: 'FAC-A', focusQuestion: 'Check 2' },
+      })
+    )
+    expect(generateContentMock).toHaveBeenCalledTimes(3)
+  })
 })

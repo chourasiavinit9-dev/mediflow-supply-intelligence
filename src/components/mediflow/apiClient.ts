@@ -50,11 +50,15 @@ export async function postJson(url: string, body: unknown, method = 'POST'): Pro
   return payload
 }
 
+export function extractSnapshot(payload: unknown): DashboardSnapshot | null {
+  const parsed = SnapshotEnvelopeSchema.safeParse(payload)
+  return parsed.success ? parsed.data.snapshot : null
+}
+
 export async function fetchDashboardSnapshot(): Promise<DashboardSnapshot | null> {
   const response = await fetch('/api/dashboard', { cache: 'no-store' })
   if (!response.ok) return null
-  const parsed = SnapshotEnvelopeSchema.safeParse(await readJson(response))
-  return parsed.success ? parsed.data.snapshot : null
+  return extractSnapshot(await readJson(response))
 }
 
 export async function fetchAiExplanation(params: {

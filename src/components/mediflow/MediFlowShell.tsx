@@ -57,6 +57,7 @@ function HeroArea({ state }: { state: ShellState }) {
       locale={state.locale}
       snapshot={state.snapshot}
       isMutating={state.isMutating}
+      pendingRole={state.pendingRole}
       firebaseReady={state.firebaseReady}
       onSwitchRole={state.switchRole}
       onSignInGoogle={state.signInGoogle}
@@ -84,6 +85,7 @@ function DashboardSections({ state }: { state: ShellState }) {
       <DemoScenarioPanel
         snapshot={state.snapshot}
         isMutating={state.isMutating}
+        isLoadingDemo={state.busyAction === 'demo'}
         onLoad={state.loadDemoScenario}
       />
       <NetworkInventoryPanel

@@ -15,13 +15,37 @@ import type { CandidateProposal } from '../engine/transferPair'
 import { conflictError, forbiddenError, notFoundError } from '../errors'
 import type { ProposalCreateRequest, ProposalDecisionRequest } from '../schemas'
 import { sanitizeNoteInput } from '../security/sanitize'
-import type { BatchRecord, DashboardSnapshot, TransferProposal, VerifiedActor } from '../types'
+import type {
+  AuditLogEntry,
+  BatchRecord,
+  DashboardSnapshot,
+  NetworkDataset,
+  TransferProposal,
+  VerifiedActor,
+} from '../types'
 import { buildAuditEntry } from './auditEntry'
 import { scopeSnapshotForActor } from './snapshotScope'
 
-export async function getDashboardSnapshot(actor: VerifiedActor): Promise<DashboardSnapshot> {
-  const dataset = await getSupplyStore().getDataset()
+function snapshotForDataset(actor: VerifiedActor, dataset: NetworkDataset): DashboardSnapshot {
   return scopeSnapshotForActor(actor, dataset, runDeterministicEngine(dataset))
+}
+
+function withPrependedAudit(dataset: NetworkDataset, entry: AuditLogEntry): NetworkDataset {
+  if (dataset.auditLogs[0]?.id === entry.id) return dataset
+  return { ...dataset, auditLogs: [entry, ...dataset.auditLogs] }
+}
+
+export async function getDashboardSnapshot(actor: VerifiedActor): Promise<DashboardSnapshot> {
+  return snapshotForDataset(actor, await getSupplyStore().getDataset())
+}
+
+export async function getDemoSwitchSnapshot(
+  actor: VerifiedActor,
+  auditEntry: AuditLogEntry
+): Promise<DashboardSnapshot> {
+  const store = getSupplyStore()
+  const [, dataset] = await Promise.all([store.appendAuditLog(auditEntry), store.getDataset()])
+  return snapshotForDataset(actor, withPrependedAudit(dataset, auditEntry))
 }
 
 interface PairRef {
@@ -103,10 +127,22 @@ function buildProposalCreatedAudit(actor: VerifiedActor, proposal: TransferPropo
   })
 }
 
+function buildCreateDataset(
+  dataset: NetworkDataset,
+  proposal: TransferProposal,
+  auditEntry: AuditLogEntry
+): NetworkDataset {
+  return {
+    ...dataset,
+    proposals: [proposal, ...dataset.proposals],
+    auditLogs: [auditEntry, ...dataset.auditLogs],
+  }
+}
+
 export async function createTransferProposal(
   actor: VerifiedActor,
   input: ProposalCreateRequest
-): Promise<TransferProposal> {
+): Promise<{ proposal: TransferProposal; snapshot: DashboardSnapshot }> {
   assertRequestAuthorized(actor, input)
   const store = getSupplyStore()
   const dataset = await store.getDataset()
@@ -120,9 +156,10 @@ export async function createTransferProposal(
     throw conflictError('Rejected proposal cannot be re-proposed without an inventory state change')
   }
   const proposal = buildNewProposal(actor, candidate, pairHash, input)
-  await store.saveProposal(proposal)
-  await store.appendAuditLog(buildProposalCreatedAudit(actor, proposal))
-  return proposal
+  const auditEntry = buildProposalCreatedAudit(actor, proposal)
+  await Promise.all([store.saveProposal(proposal), store.appendAuditLog(auditEntry)])
+  const nextDataset = buildCreateDataset(dataset, proposal, auditEntry)
+  return { proposal, snapshot: snapshotForDataset(actor, nextDataset) }
 }
 
 interface DecisionPayload {
@@ -185,11 +222,50 @@ function decisionAuditSummary(existing: TransferProposal, updated: TransferPropo
   return `${updated.status}: ${route}.${reason}`
 }
 
+function applyDecisionToBatches(
+  batches: BatchRecord[],
+  updated: TransferProposal,
+  payload: DecisionPayload
+): BatchRecord[] {
+  const remainingQty = payload.updatedDonorBatchQty
+  const adjusted =
+    typeof remainingQty === 'number'
+      ? batches.map((b) => (b.id === updated.batchId ? { ...b, quantity: remainingQty } : b))
+      : batches
+  return payload.newBatch ? [...adjusted, payload.newBatch] : adjusted
+}
+
+function buildDecisionAudit(
+  actor: VerifiedActor,
+  existing: TransferProposal,
+  updated: TransferProposal
+): AuditLogEntry {
+  return buildAuditEntry({
+    actor,
+    eventType: updated.status === 'APPROVED' ? 'PROPOSAL_APPROVED' : 'PROPOSAL_REJECTED',
+    targetId: updated.id,
+    summary: decisionAuditSummary(existing, updated),
+  })
+}
+
+function buildDecisionDataset(
+  dataset: NetworkDataset,
+  payload: DecisionPayload,
+  auditEntry: AuditLogEntry
+): NetworkDataset {
+  return {
+    ...dataset,
+    batches: applyDecisionToBatches(dataset.batches, payload.updated, payload),
+    proposals: dataset.proposals.map((p) => (p.id === payload.updated.id ? payload.updated : p)),
+    auditLogs: [auditEntry, ...dataset.auditLogs],
+  }
+}
+
 export async function decideTransferProposal(
   actor: VerifiedActor,
   proposalId: string,
   input: ProposalDecisionRequest
-): Promise<TransferProposal> {
+): Promise<{ proposal: TransferProposal; snapshot: DashboardSnapshot }> {
   if (!canDecideProposal(actor)) {
     throw forbiddenError('Only an Authorised Approver can approve or reject proposals')
   }
@@ -198,14 +274,11 @@ export async function decideTransferProposal(
   const existing = findDecidableProposal(dataset.proposals, proposalId)
   const donorBatch = dataset.batches.find((b) => b.id === existing.batchId)
   const payload = prepareDecisionPayload(actor, existing, donorBatch, input)
-  await store.applyProposalDecision({ proposal: payload.updated, ...payload })
-  await store.appendAuditLog(
-    buildAuditEntry({
-      actor,
-      eventType: input.decision === 'APPROVED' ? 'PROPOSAL_APPROVED' : 'PROPOSAL_REJECTED',
-      targetId: payload.updated.id,
-      summary: decisionAuditSummary(existing, payload.updated),
-    })
-  )
-  return payload.updated
+  const auditEntry = buildDecisionAudit(actor, existing, payload.updated)
+  await Promise.all([
+    store.applyProposalDecision({ proposal: payload.updated, ...payload }),
+    store.appendAuditLog(auditEntry),
+  ])
+  const nextDataset = buildDecisionDataset(dataset, payload, auditEntry)
+  return { proposal: payload.updated, snapshot: snapshotForDataset(actor, nextDataset) }
 }

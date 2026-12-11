@@ -14,7 +14,7 @@ import type {
 import { BlockedTransfers } from './BlockedTransfers'
 import { ProposalCard, type DecideHandler } from './ProposalCard'
 import { TransferRequestForm } from './TransferRequestForm'
-import type { ProposalNotice } from './useMediFlowState'
+import type { BusyAction, ProposalNotice } from './useMediFlowState'
 import { buildWastageSummary } from './wastageSummary'
 
 interface ProposalsPanelProps {
@@ -24,6 +24,7 @@ interface ProposalsPanelProps {
   actorRole: ActorRole
   actorFacilityId?: string | null
   proposalNotice?: ProposalNotice | null
+  busyAction?: BusyAction
   facilities: Facility[]
   medicines: Medicine[]
   proposals: TransferProposal[]
@@ -33,7 +34,26 @@ interface ProposalsPanelProps {
   onCreate: (input: ProposalCreateRequest) => void
 }
 
-function NoticeBanner({ notice }: { notice: ProposalNotice | null | undefined }) {
+function SavingBanner() {
+  return (
+    <p
+      role="status"
+      aria-live="polite"
+      className="mt-3 rounded-2xl bg-violet-100 px-4 py-2.5 text-xs font-bold text-violet-950"
+    >
+      Saving decision...
+    </p>
+  )
+}
+
+function NoticeBanner({
+  notice,
+  savingDecision,
+}: {
+  notice: ProposalNotice | null | undefined
+  savingDecision?: boolean
+}) {
+  if (savingDecision) return <SavingBanner />
   if (!notice) return null
   const cls = notice.kind === 'error' ? 'bg-rose-900 text-white' : 'bg-emerald-900 text-white'
   return (
@@ -87,8 +107,10 @@ export default function ProposalsPanel(props: ProposalsPanelProps) {
         </span>
       </div>
       {props.intro}
-      {canApprove ? null : <TransferRequestForm {...props} />}
-      <NoticeBanner notice={props.proposalNotice} />
+      {canApprove ? null : (
+        <TransferRequestForm {...props} isSubmitting={props.busyAction === 'create'} />
+      )}
+      <NoticeBanner notice={props.proposalNotice} savingDecision={props.busyAction === 'decide'} />
       <ProposalList {...props} />
       <BlockedTransfers {...props} />
     </section>

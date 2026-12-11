@@ -14,6 +14,7 @@ import {
 interface DemoScenarioPanelProps {
   snapshot: DashboardSnapshot
   isMutating: boolean
+  isLoadingDemo?: boolean
   onLoad: () => void
 }
 
@@ -61,16 +62,18 @@ function FindingsList({ findings }: { findings: ScenarioFindings }) {
   )
 }
 
-function LoadButton(params: Pick<DemoScenarioPanelProps, 'isMutating' | 'onLoad'>) {
+function LoadButton(
+  params: Pick<DemoScenarioPanelProps, 'isMutating' | 'isLoadingDemo' | 'onLoad'>
+) {
   return (
     <button
       type="button"
       disabled={params.isMutating}
       onClick={params.onLoad}
-      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gray-950 px-5 py-2 text-sm font-extrabold text-lime-300 hover:bg-gray-800"
+      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gray-950 px-5 py-2 text-sm font-extrabold text-lime-300 hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-70"
     >
       <Play className="h-4 w-4" aria-hidden="true" />
-      Load demo scenario
+      {params.isLoadingDemo ? 'Loading scenario...' : 'Load demo scenario'}
     </button>
   )
 }
@@ -82,7 +85,13 @@ export function DemoScenarioPanel(props: DemoScenarioPanelProps) {
       lang="en"
       title="Worked example: Facilities A, B and C"
       spacingClass="mb-6"
-      action={<LoadButton isMutating={props.isMutating} onLoad={props.onLoad} />}
+      action={
+        <LoadButton
+          isMutating={props.isMutating}
+          isLoadingDemo={props.isLoadingDemo}
+          onLoad={props.onLoad}
+        />
+      }
     >
       <p className="mt-2 text-xs font-semibold text-gray-700">
         Simulated data only. Loading the scenario resets the demo data, signs in as the Regional

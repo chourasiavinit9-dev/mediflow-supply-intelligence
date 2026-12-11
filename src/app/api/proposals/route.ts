@@ -10,6 +10,6 @@ export const POST = secureRoute(async (req: NextRequest, actor) => {
   const payload = await readJsonBody(req)
   const parsed = ProposalCreateRequestSchema.safeParse(payload)
   if (!parsed.success) return validationErrorResponse(parsed.error)
-  const proposal = await createTransferProposal(actor, parsed.data)
-  return NextResponse.json({ proposal }, { status: 201 })
+  const { proposal, snapshot } = await createTransferProposal(actor, parsed.data)
+  return NextResponse.json({ proposal, snapshot }, { status: 201 })
 })

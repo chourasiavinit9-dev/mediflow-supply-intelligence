@@ -43,18 +43,39 @@ async function requestStructuredExplanation(
   return parsed.success ? parsed.data : null
 }
 
+const HTTP_NOT_FOUND = 404
+const MISSING_MODEL_TTL_MS = 600_000
+const unavailableModels = new Map<string, number>()
+
+function isModelUnavailable(model: string): boolean {
+  const until = unavailableModels.get(model)
+  if (!until) return false
+  if (until > Date.now()) return true
+  unavailableModels.delete(model)
+  return false
+}
+
+function noteMissingModel(model: string, error: unknown): void {
+  const status =
+    typeof error === 'object' && error !== null && 'status' in error
+      ? (error as { status?: unknown }).status
+      : undefined
+  if (status === HTTP_NOT_FOUND) unavailableModels.set(model, Date.now() + MISSING_MODEL_TTL_MS)
+}
+
 /** Returns validated output, or null on missing key, timeout, API error, or schema mismatch. */
 export async function callGeminiModel(
   model: string,
   prompt: string
 ): Promise<AiExplanationOutput | null> {
   const apiKey = process.env.GEMINI_API_KEY
-  if (!apiKey) return null
+  if (!apiKey || isModelUnavailable(model)) return null
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), SECURITY_LIMITS.AI_TIMEOUT_MS)
   try {
     return await requestStructuredExplanation(apiKey, model, prompt, controller.signal)
   } catch (error) {
+    noteMissingModel(model, error)
     logger.warn('gemini_model_failed', {
       model,
       name: error instanceof Error ? error.name : 'error',

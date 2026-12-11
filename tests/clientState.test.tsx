@@ -196,4 +196,21 @@ describe('useMediFlowState', () => {
     await act(() => result.current.signInGoogle())
     expect(result.current.errorMessage).toMatch(/not configured/)
   })
+
+  it('reuses inline snapshots without a second dashboard fetch and avoids redundant demo fetches', async () => {
+    const updated = { ...initialSnapshot, stateHash: 'inline-next' }
+    fetchMock.mockResolvedValueOnce(reply({ actor: updated.actor, snapshot: updated }))
+    const { result } = renderHook(() => useMediFlowState(initialSnapshot, true))
+    await act(() => result.current.switchRole('APPROVER'))
+    expect(result.current.snapshot.stateHash).toBe('inline-next')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    fetchMock
+      .mockResolvedValueOnce(reply({ reset: true }))
+      .mockResolvedValueOnce(reply({ actor: updated.actor, snapshot: updated }))
+      .mockResolvedValueOnce(reply({ explanation: ruleBasedExplanation }))
+    await act(() => result.current.loadDemoScenario())
+    await waitFor(() => expect(result.current.explanation).toMatchObject({ source: 'rule-based' }))
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
 })

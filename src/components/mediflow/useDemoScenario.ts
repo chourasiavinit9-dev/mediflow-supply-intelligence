@@ -2,22 +2,24 @@
 'use client'
 
 import { useCallback } from 'react'
+import type { ActorRole } from '@/lib/types'
 
 const DEMO_FACILITY_ID = 'FAC-A'
 const DEMO_MEDICINE_ID = 'MED-X'
 
 interface DemoScenarioDeps {
-  runMutation: (url: string, body: unknown) => Promise<void>
+  runReset: () => Promise<boolean>
+  runRoleSwitch: (role: ActorRole) => Promise<void>
   selectTarget: (medicineId: string, facilityId: string) => void
   explain: (medicineId: string, facilityId: string) => Promise<void>
 }
 
 export function useDemoScenario(deps: DemoScenarioDeps) {
-  const { runMutation, selectTarget, explain } = deps
+  const { runReset, runRoleSwitch, selectTarget, explain } = deps
   return useCallback(async () => {
-    await runMutation('/api/demo/reset', {})
-    await runMutation('/api/auth/demo', { role: 'SUPPLY_MANAGER' })
+    if (!(await runReset())) return
+    await runRoleSwitch('SUPPLY_MANAGER')
     selectTarget(DEMO_MEDICINE_ID, DEMO_FACILITY_ID)
-    await explain(DEMO_MEDICINE_ID, DEMO_FACILITY_ID)
-  }, [runMutation, selectTarget, explain])
+    void explain(DEMO_MEDICINE_ID, DEMO_FACILITY_ID)
+  }, [runReset, runRoleSwitch, selectTarget, explain])
 }

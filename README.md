@@ -91,7 +91,7 @@ npm run dev                  # http://localhost:3000
 
 ```bash
 npm run lint && npm run typecheck && npm run format:check && npm run check:exports
-npm run test:coverage        # Vitest: 221 tests in 27 files
+npm run test:coverage        # Vitest: 224 tests in 27 files
 npm run build && npm run test:e2e   # Playwright + axe: 10 tests against next start
 npm run smoke                # boots the production build, probes key routes
 ```
@@ -124,7 +124,7 @@ Next.js 16 (App Router, `src/proxy.ts` nonce CSP), React 19, TypeScript 5 `stric
 | Code Quality      | [CODE_QUALITY.md](CODE_QUALITY.md)           | 93 source files, longest 239 lines, longest function 25, max complexity 10, 0 `any`, 0 clones, 0 lint warnings |
 | Security          | [SECURITY.md](SECURITY.md)                   | Signed sessions, Zod on every input and AI output, nonce CSP, deny-all rules, rate limits                      |
 | Efficiency        | [EFFICIENCY.md](EFFICIENCY.md)               | 1 AI call per action, SHA-256 keyed cache, lazy panels, inline SVG                                             |
-| Testing           | [TESTING.md](TESTING.md)                     | 221 unit tests (96.11% lines, 89.41% branches), 10 E2E tests, smoke, CI                                        |
+| Testing           | [TESTING.md](TESTING.md)                     | 224 unit tests (96.48% lines, 89.67% branches), 10 E2E tests, smoke, CI                                        |
 | Accessibility     | [ACCESSIBILITY.md](ACCESSIBILITY.md)         | WCAG 2.2 AA via axe: 0 violations at desktop, 320 px and Hindi                                                 |
 | Problem Alignment | [PROBLEM_ALIGNMENT.md](PROBLEM_ALIGNMENT.md) | Every requirement quoted and mapped to a UI location, files and a test                                         |
 
@@ -148,7 +148,7 @@ Counts come from Vitest's own report (`npx vitest run --reporter=json`), Vitest 
 | Features added in attempt 2 | [approvalWorkflow.test.ts](tests/approvalWorkflow.test.ts)             | PROPOSED, APPROVED, REJECTED; pharmacist approve is 403; rejection reason required; specific 409 reasons                   | 6       | ✅ 6 / 6 passed         |
 | API routes and security     | [routesSecurity.test.ts](tests/routesSecurity.test.ts)                 | 400/401/403/404/409/413/429 paths, generic 500, invalid or invented AI output                                              | 16      | ✅ 16 / 16 passed       |
 | API routes and security     | [routes.test.ts](tests/routes.test.ts)                                 | Auth, role boundaries, approval moves stock, Firebase login and logout                                                     | 7       | ✅ 7 / 7 passed         |
-| API routes and security     | [routesAi.test.ts](tests/routesAi.test.ts)                             | Rule-based fallback, Gemini model failover and hash-keyed cache                                                            | 2       | ✅ 2 / 2 passed         |
+| API routes and security     | [routesAi.test.ts](tests/routesAi.test.ts)                             | Rule-based fallback, Gemini model failover, 404 skip TTL, and hash-keyed cache                                             | 3       | ✅ 3 / 3 passed         |
 | API routes and security     | [bearerAuth.test.ts](tests/bearerAuth.test.ts)                         | Bearer-token sign-in, oversized body, store selection, cache expiry                                                        | 6       | ✅ 6 / 6 passed         |
 | API routes and security     | [demoReset.test.ts](tests/demoReset.test.ts)                           | Demo reset: demo sessions only, seed restored, audit entry, rate limit                                                     | 5       | ✅ 5 / 5 passed         |
 | API routes and security     | [session.test.ts](tests/session.test.ts)                               | Signed session tokens: tampering, expiry, secret rules                                                                     | 13      | ✅ 13 / 13 passed       |
@@ -160,10 +160,10 @@ Counts come from Vitest's own report (`npx vitest run --reporter=json`), Vitest 
 | Data, AI and utilities      | [utilities.test.ts](tests/utilities.test.ts)                           | Date maths, hashing, rounding, typed errors                                                                                | 5       | ✅ 5 / 5 passed         |
 | UI and accessibility        | [components.test.tsx](tests/components.test.tsx)                       | Landmarks, aria-live regions, labelled controls                                                                            | 6       | ✅ 6 / 6 passed         |
 | UI and accessibility        | [componentsInteraction.test.tsx](tests/componentsInteraction.test.tsx) | Icon-plus-text badges, language and motion toggles, tables                                                                 | 10      | ✅ 10 / 10 passed       |
-| UI and accessibility        | [panelsInteraction.test.tsx](tests/panelsInteraction.test.tsx)         | Decision bar (reason before Reject), request form hints and status, explain console                                        | 10      | ✅ 10 / 10 passed       |
-| UI and accessibility        | [clientState.test.tsx](tests/clientState.test.tsx)                     | API client errors, proposal notices, and the state hook                                                                    | 11      | ✅ 11 / 11 passed       |
+| UI and accessibility        | [panelsInteraction.test.tsx](tests/panelsInteraction.test.tsx)         | Decision bar (reason before Reject), request form hints/status, pending busy labels, explain console                       | 11      | ✅ 11 / 11 passed       |
+| UI and accessibility        | [clientState.test.tsx](tests/clientState.test.tsx)                     | API client errors, inline snapshot reuse, proposal notices, and the state hook                                             | 12      | ✅ 12 / 12 passed       |
 | UI and accessibility        | [languageOfParts.test.tsx](tests/languageOfParts.test.tsx)             | English-only parts marked lang="en" in the Hindi view                                                                      | 3       | ✅ 3 / 3 passed         |
-| **Unit and API total**      | 27 files                                                               | `npm run test:coverage` (statements 95.09%, branches 89.41%, lines 96.11%)                                                 | **221** | ✅ **221 / 221 passed** |
+| **Unit and API total**      | 27 files                                                               | `npm run test:coverage` (statements 95.42%, branches 89.67%, lines 96.48%)                                                 | **224** | ✅ **224 / 224 passed** |
 | **End-to-end**              | [mediflow.spec.ts](tests/e2e/mediflow.spec.ts)                         | Playwright against the production build: A/B/C demo, grid, charts, approvals, axe WCAG 2.2 AA at desktop, 320 px and Hindi | **10**  | ✅ **10 / 10 passed**   |
 
 Also run on every push by [CI](.github/workflows/ci.yml): lint (0 warnings), typecheck, Prettier, knip, production build and `npm audit` (0 vulnerabilities).

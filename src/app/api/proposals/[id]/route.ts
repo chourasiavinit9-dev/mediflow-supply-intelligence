@@ -16,7 +16,7 @@ export function PATCH(
     const payload = await readJsonBody(innerReq)
     const parsed = ProposalDecisionRequestSchema.safeParse(payload)
     if (!parsed.success) return validationErrorResponse(parsed.error)
-    const proposal = await decideTransferProposal(actor, parsedId.data, parsed.data)
-    return NextResponse.json({ proposal }, { status: 200 })
+    const { proposal, snapshot } = await decideTransferProposal(actor, parsedId.data, parsed.data)
+    return NextResponse.json({ proposal, snapshot }, { status: 200 })
   })(req)
 }

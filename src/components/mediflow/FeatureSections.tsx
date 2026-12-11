@@ -83,6 +83,7 @@ export function RedistributionSection({ state }: { state: ShellState }) {
       proposals={snapshot.proposals}
       assessments={snapshot.expiryAssessments}
       isMutating={state.isMutating}
+      busyAction={state.busyAction}
       onDecide={state.decideProposal}
       onCreate={state.createProposal}
     />

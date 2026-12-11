@@ -39,20 +39,9 @@ Configuration hints (1)
  RUN  v5.1.2 /Users/vinitchaurasia/Downloads/Prompts war
       Coverage enabled with v8
 
- ✓ tests/routes.test.ts (7 tests) 71ms
- ✓ tests/demoReset.test.ts (5 tests) 233ms
- ✓ tests/panelsInteraction.test.tsx (9 tests) 211ms
- ✓ tests/forecastEvidence.test.tsx (3 tests) 144ms
- ✓ tests/networkGrid.test.tsx (4 tests) 174ms
- ✓ tests/scenario.test.tsx (13 tests) 208ms
- ✓ tests/componentsInteraction.test.tsx (10 tests) 255ms
- ✓ tests/components.test.tsx (6 tests) 245ms
- ✓ tests/expiryWastage.test.tsx (9 tests) 280ms
 stderr | tests/routesSecurity.test.ts > API hardening > returns a stable generic error without leaking the underlying exception text
 [mediflow] unhandled_api_error {"name":"Error"}
 
- ✓ tests/engine.test.ts (5 tests) 58ms
- ✓ tests/bearerAuth.test.ts (6 tests) 67ms
 stderr | tests/routesSecurity.test.ts > Gemini integration behaviour > rejects AI text that invents a number and falls back to labelled rule-based output
 [mediflow] gemini_output_ungrounded {"model":"gemini-3.5-flash-lite","count":1}
 
@@ -71,42 +60,53 @@ stderr | tests/routesSecurity.test.ts > Gemini integration behaviour > falls bac
 stderr | tests/routesSecurity.test.ts > Gemini integration behaviour > falls back to rule-based output when Gemini throws on every model
 [mediflow] gemini_model_failed {"model":"gemini-3.8-flash","name":"Error"}
 
+ ✓ tests/demoReset.test.ts (5 tests) 188ms
+ ✓ tests/routesSecurity.test.ts (16 tests) 180ms
+ ✓ tests/forecastEvidence.test.tsx (3 tests) 135ms
+ ✓ tests/panelsInteraction.test.tsx (10 tests) 179ms
+ ✓ tests/scenario.test.tsx (13 tests) 225ms
+ ✓ tests/componentsInteraction.test.tsx (10 tests) 217ms
+ ✓ tests/networkGrid.test.tsx (4 tests) 199ms
+ ✓ tests/expiryWastage.test.tsx (9 tests) 283ms
+ ✓ tests/components.test.tsx (6 tests) 241ms
+ ✓ tests/engineEdgeCases.test.ts (31 tests) 91ms
+ ✓ tests/engine.test.ts (5 tests) 40ms
 stderr | tests/routesAi.test.ts > Explain route rule-based fallback and Gemini failover > falls back across Gemini models on 503 and caches valid Gemini responses by hash
 [mediflow] gemini_model_failed {"model":"gemini-3.5-flash-lite","name":"Error"}
 
- ✓ tests/routesAi.test.ts (2 tests) 75ms
- ✓ tests/engineEdgeCases.test.ts (31 tests) 71ms
- ✓ tests/routesSecurity.test.ts (16 tests) 256ms
- ✓ tests/languageOfParts.test.tsx (3 tests) 82ms
- ✓ tests/firestoreStore.test.ts (8 tests) 88ms
- ✓ tests/clientState.test.tsx (10 tests) 60ms
- ✓ tests/approvalWorkflow.test.ts (5 tests) 165ms
- ✓ tests/transferMatcher.test.ts (12 tests) 16ms
- ✓ tests/decisionPolicy.test.ts (3 tests) 9ms
- ✓ tests/aiPrompts.test.ts (6 tests) 50ms
- ✓ tests/forwardRisk.test.ts (9 tests) 8ms
- ✓ tests/utilities.test.ts (5 tests) 5ms
- ✓ tests/schemas.test.ts (8 tests) 8ms
- ✓ tests/sanitize.test.ts (6 tests) 5ms
+ ✓ tests/routes.test.ts (7 tests) 89ms
+ ✓ tests/approvalWorkflow.test.ts (6 tests) 132ms
+ ✓ tests/firestoreStore.test.ts (8 tests) 89ms
+ ✓ tests/bearerAuth.test.ts (6 tests) 72ms
+ ✓ tests/routesAi.test.ts (2 tests) 51ms
+ ✓ tests/aiPrompts.test.ts (6 tests) 35ms
+ ✓ tests/languageOfParts.test.tsx (3 tests) 141ms
+ ✓ tests/transferMatcher.test.ts (12 tests) 14ms
+ ✓ tests/utilities.test.ts (5 tests) 4ms
+ ✓ tests/sanitize.test.ts (6 tests) 4ms
+ ✓ tests/decisionPolicy.test.ts (3 tests) 7ms
+ ✓ tests/forwardRisk.test.ts (9 tests) 9ms
  ✓ tests/session.test.ts (13 tests) 6ms
+ ✓ tests/clientState.test.tsx (11 tests) 31ms
+ ✓ tests/schemas.test.ts (8 tests) 5ms
  ✓ tests/csp.test.ts (4 tests) 2ms
 
  Test Files  27 passed (27)
-      Tests  218 passed (218)
-   Start at  16:44:08
-   Duration  3.47s (environment 60%, setup 13%, tests 12%, import 10%, transform 4%, worker 3%)
+      Tests  221 passed (221)
+   Start at  17:29:17
+   Duration  3.47s (environment 60%, setup 13%, tests 11%, import 10%, transform 3%, worker 3%)
 
-Environment  jsdom was created 27 times · 14.65s total, 60% of tracked time
+Environment  jsdom was created 27 times · 15.00s total, 60% of tracked time
              create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
              learn more: https://vitest.dev/guide/improving-performance#test-environments
 
  % Coverage report from v8
 
 =============================== Coverage summary ===============================
-Statements   : 95.16% ( 1437/1510 )
-Branches     : 89.94% ( 644/716 )
-Functions    : 94.78% ( 564/595 )
-Lines        : 96.28% ( 1296/1346 )
+Statements   : 95.09% ( 1493/1570 )
+Branches     : 89.41% ( 693/775 )
+Functions    : 94.77% ( 580/612 )
+Lines        : 96.11% ( 1336/1390 )
 ================================================================================
 [exit 0]
 
@@ -117,18 +117,18 @@ Lines        : 96.28% ( 1296/1346 )
 
 ▲ Next.js 16.5.1 (Turbopack)
 - Environments: .env.local
-✓ Running next.config.ts took 11ms
+✓ Running next.config.ts took 54ms
 
   Creating an optimized production build ...
-✓ Compiled successfully in 235ms
+✓ Compiled successfully in 340ms
   Running TypeScript ...
-  Finished TypeScript in 865ms ...
+  Finished TypeScript in 911ms ...
   Collecting page data using 9 workers ...
   Generating static pages using 9 workers (0/9) ...
   Generating static pages using 9 workers (2/9) 
   Generating static pages using 9 workers (4/9) 
   Generating static pages using 9 workers (6/9) 
-✓ Generating static pages using 9 workers (9/9) in 79ms
+✓ Generating static pages using 9 workers (9/9) in 94ms
   Finalizing page optimization ...
 
 Route (app)
@@ -167,18 +167,18 @@ Smoke checks passed: HTML, CSP/XFO headers, 401 auth gate, demo session, explain
 
 Running 10 tests using 1 worker
 
-  ✓   1 [chromium] › tests/e2e/mediflow.spec.ts:5:3 › MediFlow E2E and Accessibility › passes WCAG 2.2 AA axe-core scan at desktop and 320px viewports (1.7s)
-  ✓   2 [chromium] › tests/e2e/mediflow.spec.ts:21:3 › MediFlow E2E and Accessibility › Load demo scenario reproduces the Facility A, B and C worked example exactly (1.2s)
-  ✓   3 [chromium] › tests/e2e/mediflow.spec.ts:59:3 › MediFlow E2E and Accessibility › shows the six-check list, the approval notice and forward-looking risk views (477ms)
-  ✓   4 [chromium] › tests/e2e/mediflow.spec.ts:81:3 › MediFlow E2E and Accessibility › shows the network grid, forecast evidence and the wastage a transfer prevents (377ms)
+  ✓   1 [chromium] › tests/e2e/mediflow.spec.ts:5:3 › MediFlow E2E and Accessibility › passes WCAG 2.2 AA axe-core scan at desktop and 320px viewports (1.8s)
+  ✓   2 [chromium] › tests/e2e/mediflow.spec.ts:21:3 › MediFlow E2E and Accessibility › Load demo scenario reproduces the Facility A, B and C worked example exactly (1.3s)
+  ✓   3 [chromium] › tests/e2e/mediflow.spec.ts:59:3 › MediFlow E2E and Accessibility › shows the six-check list, the approval notice and forward-looking risk views (496ms)
+  ✓   4 [chromium] › tests/e2e/mediflow.spec.ts:81:3 › MediFlow E2E and Accessibility › shows the network grid, forecast evidence and the wastage a transfer prevents (391ms)
   ✓   5 [chromium] › tests/e2e/mediflow.spec.ts:100:3 › MediFlow E2E and Accessibility › requires a reason before an Authorised Approver can reject a proposal (2.3s)
-  ✓   6 [chromium] › tests/e2e/mediflow.spec.ts:120:3 › MediFlow E2E and Accessibility › links all five core features from the main navigation (132ms)
-  ✓   7 [chromium] › tests/e2e/mediflow.spec.ts:136:3 › MediFlow E2E and Accessibility › executes A/B/C scenario happy path: explains risk and approves B -> A transfer as Approver (677ms)
-  ✓   8 [chromium] › tests/e2e/mediflow.spec.ts:162:3 › MediFlow E2E and Accessibility › handles Gemini-failure fallback, bilingual EN/HI toggle, and motion pause cleanly (353ms)
-  ✓   9 [chromium] › tests/e2e/mediflow.spec.ts:189:3 › MediFlow E2E and Accessibility › keeps the keyboard path usable: skip link is first and pharmacists see no approve controls (327ms)
-  ✓  10 [chromium] › tests/e2e/mediflow.spec.ts:207:3 › MediFlow E2E and Accessibility › stays axe-clean in Hindi with motion paused (1.3s)
+  ✓   6 [chromium] › tests/e2e/mediflow.spec.ts:120:3 › MediFlow E2E and Accessibility › links all five core features from the main navigation (129ms)
+  ✓   7 [chromium] › tests/e2e/mediflow.spec.ts:136:3 › MediFlow E2E and Accessibility › executes A/B/C scenario happy path: explains risk and approves B -> A transfer as Approver (689ms)
+  ✓   8 [chromium] › tests/e2e/mediflow.spec.ts:162:3 › MediFlow E2E and Accessibility › handles Gemini-failure fallback, bilingual EN/HI toggle, and motion pause cleanly (351ms)
+  ✓   9 [chromium] › tests/e2e/mediflow.spec.ts:189:3 › MediFlow E2E and Accessibility › keeps the keyboard path usable: skip link is first and pharmacists see no approve controls (458ms)
+  ✓  10 [chromium] › tests/e2e/mediflow.spec.ts:217:3 › MediFlow E2E and Accessibility › stays axe-clean in Hindi with motion paused (1.2s)
 
-  10 passed (9.6s)
+  10 passed (10.2s)
 [exit 0]
 
 === npm audit --audit-level=high ===

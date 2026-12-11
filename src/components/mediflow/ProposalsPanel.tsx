@@ -14,6 +14,7 @@ import type {
 import { BlockedTransfers } from './BlockedTransfers'
 import { ProposalCard, type DecideHandler } from './ProposalCard'
 import { TransferRequestForm } from './TransferRequestForm'
+import type { ProposalNotice } from './useMediFlowState'
 import { buildWastageSummary } from './wastageSummary'
 
 interface ProposalsPanelProps {
@@ -21,6 +22,8 @@ interface ProposalsPanelProps {
   intro?: ReactNode
   blocked: BlockedTransfer[]
   actorRole: ActorRole
+  actorFacilityId?: string | null
+  proposalNotice?: ProposalNotice | null
   facilities: Facility[]
   medicines: Medicine[]
   proposals: TransferProposal[]
@@ -28,6 +31,20 @@ interface ProposalsPanelProps {
   isMutating: boolean
   onDecide: DecideHandler
   onCreate: (input: ProposalCreateRequest) => void
+}
+
+function NoticeBanner({ notice }: { notice: ProposalNotice | null | undefined }) {
+  if (!notice) return null
+  const cls = notice.kind === 'error' ? 'bg-rose-900 text-white' : 'bg-emerald-900 text-white'
+  return (
+    <p
+      role={notice.kind === 'error' ? 'alert' : 'status'}
+      aria-live="polite"
+      className={`mt-3 rounded-2xl px-4 py-2.5 text-xs font-bold ${cls}`}
+    >
+      {notice.text}
+    </p>
+  )
 }
 
 function ProposalList(props: ProposalsPanelProps) {
@@ -71,6 +88,7 @@ export default function ProposalsPanel(props: ProposalsPanelProps) {
       </div>
       {props.intro}
       {canApprove ? null : <TransferRequestForm {...props} />}
+      <NoticeBanner notice={props.proposalNotice} />
       <ProposalList {...props} />
       <BlockedTransfers {...props} />
     </section>

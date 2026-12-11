@@ -106,6 +106,67 @@ describe('useMediFlowState', () => {
     expect(result.current.errorMessage).toBeNull()
   })
 
+  it('reports inline proposal notices for create success, fallback create, decide success, and errors', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        reply({
+          proposal: {
+            id: 'PRP-NEW1',
+            donorFacilityId: 'FAC-B',
+            recipientFacilityId: 'FAC-A',
+            medicineId: 'MED-X',
+            quantity: 22,
+          },
+        })
+      )
+      .mockResolvedValueOnce(reply({ snapshot: initialSnapshot }))
+    const { result } = renderHook(() => useMediFlowState(initialSnapshot, true))
+    await act(() =>
+      result.current.createProposal({
+        donorFacilityId: 'FAC-B',
+        recipientFacilityId: 'FAC-A',
+        medicineId: 'MED-X',
+      })
+    )
+    expect(result.current.proposalNotice).toEqual({
+      kind: 'ok',
+      text: 'Requested PRP-NEW1: FAC-B → FAC-A (22 units) added below as PROPOSED.',
+    })
+
+    fetchMock
+      .mockResolvedValueOnce(reply({ ok: true }))
+      .mockResolvedValueOnce(reply({ snapshot: initialSnapshot }))
+    await act(() =>
+      result.current.createProposal({
+        donorFacilityId: 'FAC-B',
+        recipientFacilityId: 'FAC-A',
+        medicineId: 'MED-X',
+      })
+    )
+    expect(result.current.proposalNotice).toEqual({
+      kind: 'ok',
+      text: 'Transfer proposal submitted.',
+    })
+
+    fetchMock
+      .mockResolvedValueOnce(reply({ ok: true }))
+      .mockResolvedValueOnce(reply({ snapshot: initialSnapshot }))
+    await act(() => result.current.decideProposal('PRP-001', 'APPROVED', ''))
+    expect(result.current.proposalNotice).toEqual({
+      kind: 'ok',
+      text: 'PRP-001 marked APPROVED.',
+    })
+
+    fetchMock.mockResolvedValueOnce(reply({ message: 'Forbidden for this role' }, 403))
+    await act(() => result.current.decideProposal('PRP-001', 'APPROVED', 'note text'))
+    expect(result.current.errorMessage).toBe('Forbidden for this role')
+    expect(result.current.proposalNotice).toEqual({
+      kind: 'error',
+      text: 'Forbidden for this role',
+    })
+    expect(result.current.snapshot.stateHash).toBe('initial')
+  })
+
   it('exposes the failure message and keeps the old snapshot when a mutation fails', async () => {
     fetchMock.mockResolvedValueOnce(reply({ message: 'Forbidden for this role' }, 403))
     const { result } = renderHook(() => useMediFlowState(initialSnapshot, true))

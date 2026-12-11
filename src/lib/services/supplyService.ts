@@ -24,19 +24,44 @@ export async function getDashboardSnapshot(actor: VerifiedActor): Promise<Dashbo
   return scopeSnapshotForActor(actor, dataset, runDeterministicEngine(dataset))
 }
 
+interface PairRef {
+  donorFacilityId: string
+  recipientFacilityId: string
+  medicineId: string
+}
+
+function samePair(item: PairRef, input: ProposalCreateRequest): boolean {
+  return (
+    item.donorFacilityId === input.donorFacilityId &&
+    item.recipientFacilityId === input.recipientFacilityId &&
+    item.medicineId === input.medicineId
+  )
+}
+
+function conflictReasonFor(engine: EngineRunResult, input: ProposalCreateRequest): string {
+  const blocked = engine.transfers.blocked.find((item) => samePair(item, input))
+  if (blocked) return `Transfer blocked: ${blocked.blockedReason}`
+  const target = engine.forecasts.find(
+    (f) => f.facilityId === input.recipientFacilityId && f.medicineId === input.medicineId
+  )
+  if (target && target.riskLevel !== 'CRITICAL' && target.riskLevel !== 'HIGH') {
+    return `${input.recipientFacilityId} is at ${target.riskLevel} risk (only CRITICAL or HIGH shortages qualify)`
+  }
+  const donor = engine.surpluses.find(
+    (s) => s.facilityId === input.donorFacilityId && s.medicineId === input.medicineId
+  )
+  if (donor && donor.transferableUnits <= 0) {
+    return `${input.donorFacilityId} holds no transferable surplus above its ${donor.safetyStockUnits}-unit safety reserve`
+  }
+  return 'No constraint-valid surplus or transport route supports this transfer'
+}
+
 function findMatchingCandidate(
   engine: EngineRunResult,
   input: ProposalCreateRequest
 ): CandidateProposal {
-  const candidate = engine.transfers.proposals.find(
-    (c) =>
-      c.donorFacilityId === input.donorFacilityId &&
-      c.recipientFacilityId === input.recipientFacilityId &&
-      c.medicineId === input.medicineId
-  )
-  if (!candidate) {
-    throw conflictError('No constraint-valid surplus or transport route supports this transfer')
-  }
+  const candidate = engine.transfers.proposals.find((item) => samePair(item, input))
+  if (!candidate) throw conflictError(conflictReasonFor(engine, input))
   return candidate
 }
 

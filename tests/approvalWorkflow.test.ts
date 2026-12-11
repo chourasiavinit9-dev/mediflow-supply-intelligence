@@ -114,4 +114,62 @@ describe('authorised approval workflow', () => {
     const id = await firstProposedId()
     expect((await decide(id, 'SUPPLY_MANAGER', { decision: 'APPROVED' })).status).toBe(403)
   })
+
+  it('explains why an unsupported transfer request fails with 409', async () => {
+    const snap = await snapshotAs('SUPPLY_MANAGER')
+    const blocked = snap.blockedTransfers[0]!
+    const blockedRes = await postProposal(
+      makeRequest({
+        url: 'http://localhost/api/proposals',
+        method: 'POST',
+        role: 'SUPPLY_MANAGER',
+        body: {
+          donorFacilityId: blocked.donorFacilityId,
+          recipientFacilityId: blocked.recipientFacilityId,
+          medicineId: blocked.medicineId,
+        },
+      })
+    )
+    expect(blockedRes.status).toBe(409)
+    expect(((await blockedRes.json()) as { message: string }).message).toContain(
+      'Transfer blocked:'
+    )
+
+    const low = snap.forecasts.find((f) => f.riskLevel === 'LOW')!
+    const otherDonor = snap.facilities.find((f) => f.id !== low.facilityId)!
+    const lowRes = await postProposal(
+      makeRequest({
+        url: 'http://localhost/api/proposals',
+        method: 'POST',
+        role: 'SUPPLY_MANAGER',
+        body: {
+          donorFacilityId: otherDonor.id,
+          recipientFacilityId: low.facilityId,
+          medicineId: low.medicineId,
+        },
+      })
+    )
+    expect(lowRes.status).toBe(409)
+    expect(((await lowRes.json()) as { message: string }).message).toContain(
+      'only CRITICAL or HIGH shortages qualify'
+    )
+
+    const shortage = snap.forecasts.find((f) => f.riskLevel === 'CRITICAL')!
+    const zeroSurplusRes = await postProposal(
+      makeRequest({
+        url: 'http://localhost/api/proposals',
+        method: 'POST',
+        role: 'SUPPLY_MANAGER',
+        body: {
+          donorFacilityId: shortage.facilityId,
+          recipientFacilityId: 'FAC-D',
+          medicineId: shortage.medicineId,
+        },
+      })
+    )
+    expect(zeroSurplusRes.status).toBe(409)
+    expect(((await zeroSurplusRes.json()) as { message: string }).message).toMatch(
+      /no transferable surplus|only CRITICAL or HIGH|No constraint-valid/
+    )
+  })
 })

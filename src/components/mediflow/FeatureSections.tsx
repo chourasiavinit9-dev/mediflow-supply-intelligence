@@ -76,6 +76,8 @@ export function RedistributionSection({ state }: { state: ShellState }) {
       intro={featureIntroFor(state, 'redistribution')}
       blocked={snapshot.blockedTransfers}
       actorRole={snapshot.actor.role}
+      actorFacilityId={snapshot.actor.facilityId}
+      proposalNotice={state.proposalNotice}
       facilities={snapshot.facilities}
       medicines={snapshot.medicines}
       proposals={snapshot.proposals}

@@ -4,7 +4,7 @@ Verbatim output of every command below is in [test-results.txt](test-results.txt
 
 ## Commands
 
-- `npm test` / `npm run test:coverage` — Vitest (jsdom): `218` tests in `27` files. Coverage (v8) over `src/lib`, `src/app/api` and `src/components`: statements `95.16%`, branches `89.94%`, functions `94.78%`, lines `96.28%`. Thresholds in [vitest.config.mts](vitest.config.mts) fail the run below `93/87/92/95`.
+- `npm test` / `npm run test:coverage` — Vitest (jsdom): `221` tests in `27` files. Coverage (v8) over `src/lib`, `src/app/api` and `src/components`: statements `95.09%`, branches `89.41%`, functions `94.77%`, lines `96.11%`. Thresholds in [vitest.config.mts](vitest.config.mts) fail the run below `93/87/92/95`.
 - `npm run test:e2e` — Playwright Chromium, `10` tests (see below), run against `next start` in memory mode with `GEMINI_API_KEY` forced empty so the run is deterministic.
 - `npm run smoke` — Boots the production build; checks HTML, CSP and `X-Frame-Options` headers, the `401` guard, demo session minting and `/api/explain`.
 

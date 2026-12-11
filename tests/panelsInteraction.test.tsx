@@ -102,6 +102,58 @@ describe('ProposalsPanel interactions', () => {
     expect(checks).toHaveLength(6)
     expect(checks[0]).toHaveTextContent('PASS · Donor batch stock:')
   })
+
+  it('shows inline hints, blocks same-facility requests, and renders success or error notices', () => {
+    const onCreate = vi.fn()
+    const blocked = [
+      {
+        donorFacilityId: 'FAC-B',
+        recipientFacilityId: 'FAC-A',
+        medicineId: 'MED-X',
+        quantity: 22,
+        constraints: [],
+        blockedReason: 'Route closed for maintenance',
+      },
+    ]
+    const { rerender } = render(
+      <ProposalsPanel
+        {...baseProps}
+        actorRole="PHARMACIST"
+        actorFacilityId="FAC-A"
+        blocked={blocked}
+        proposalNotice={{ kind: 'ok', text: 'Requested PRP-NEW1' }}
+        onDecide={vi.fn()}
+        onCreate={onCreate}
+      />
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Requested PRP-NEW1')
+    expect(screen.getByText('Blocked by constraint: Route closed for maintenance')).toBeVisible()
+
+    fireEvent.change(screen.getByLabelText('Donor'), { target: { value: 'FAC-A' } })
+    expect(screen.getByText('Choose two different facilities.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Request Transfer' })).toBeDisabled()
+    fireEvent.submit(screen.getByRole('button', { name: 'Request Transfer' }).closest('form')!)
+    expect(onCreate).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Donor'), { target: { value: 'FAC-B' } })
+    fireEvent.change(screen.getByLabelText('Recipient'), { target: { value: 'FAC-C' } })
+    expect(screen.getByText('Hospital Pharmacist requests must involve FAC-A.')).toBeVisible()
+
+    fireEvent.change(screen.getByLabelText('Recipient'), { target: { value: 'FAC-A' } })
+    rerender(
+      <ProposalsPanel
+        {...baseProps}
+        actorRole="SUPPLY_MANAGER"
+        proposalNotice={{ kind: 'error', text: 'Transfer blocked: Donor keeps safety stock' }}
+        onDecide={vi.fn()}
+        onCreate={onCreate}
+      />
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Transfer blocked: Donor keeps safety stock'
+    )
+    expect(screen.getByText(/is already PROPOSED; submitting adds another request/)).toBeVisible()
+  })
 })
 
 describe('ExplainConsole interactions', () => {

@@ -199,6 +199,16 @@ test.describe('MediFlow E2E and Accessibility', () => {
     await expect(
       page.locator('#proposals').getByText('Switch to Authorised Approver').first()
     ).toBeVisible()
+    await page.getByRole('button', { name: 'Request Transfer' }).click()
+    await expect(page.locator('#proposals').getByRole('status')).toContainText(
+      'added below as PROPOSED'
+    )
+
+    await page.locator('#proposals').getByLabel('Medicine', { exact: true }).selectOption('MED-Y')
+    await page.getByRole('button', { name: 'Request Transfer' }).click()
+    await expect(page.locator('#proposals').getByRole('alert')).toContainText(
+      /FAC-A|blocked|surplus|qualify/i
+    )
     await expect(
       page.locator('#proposals').getByRole('button', { name: 'Approve', exact: true })
     ).toHaveCount(0)
